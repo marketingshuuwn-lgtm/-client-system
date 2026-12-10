@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { generateCode } from "@/lib/codes";
 
 // GET /api/clients - list all clients
 export async function GET() {
@@ -23,9 +24,20 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+
+    if (!body.name || !String(body.name).trim()) {
+      return NextResponse.json(
+        { error: "اسم العميل مطلوب" },
+        { status: 400 }
+      );
+    }
+
+    const code = await generateCode("C");
+
     const client = await prisma.client.create({
       data: {
-        name: body.name,
+        code,
+        name: String(body.name).trim(),
         organization: body.organization || null,
         phone: body.phone || null,
         email: body.email || null,

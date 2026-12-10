@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { generateCode } from "@/lib/codes";
 
 // GET /api/services
 export async function GET() {
@@ -7,7 +8,7 @@ export async function GET() {
     const services = await prisma.services.findMany({
       orderBy: { id: "desc" },
       include: {
-        client: { select: { id: true, name: true } },
+        client: { select: { id: true, name: true, code: true } },
         _count: { select: { payments: true } },
       },
     });
@@ -21,6 +22,14 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+
+    if (!body.title || !String(body.title).trim()) {
+      return NextResponse.json(
+        { error: "عنوان الخدمة أو العقد مطلوب" },
+        { status: 400 }
+      );
+    }
+
     const client = await prisma.client.findUnique({
       where: { id: Number(body.clientId) },
     });
@@ -30,12 +39,16 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+
+    const code = await generateCode("SC");
+
     const service = await prisma.services.create({
       data: {
+        code,
         clientId: Number(body.clientId),
         clientName: client.name,
         recordType: body.recordType || "خدمة لمرة واحدة",
-        title: body.title,
+        title: String(body.title).trim(),
         startDate: body.startDate || null,
         endDate: body.endDate || null,
         durationMonths: body.durationMonths ? Number(body.durationMonths) : null,

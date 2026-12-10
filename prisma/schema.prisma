@@ -11,14 +11,16 @@ datasource db {
 
 model Client {
   id               Int       @id @default(autoincrement())
+  code             String    @unique // C-0001
   name             String
   organization     String?
   phone            String?
   email            String?
-  firstContactDate String?
+  firstContactDate String?   // kept as String for simple date inputs (YYYY-MM-DD)
   status           String    @default("محتمل") // نشط | متوقف | محتمل
   notes            String?
-  updatedAt        DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   services Services[]
   payments Payments[]
@@ -26,7 +28,9 @@ model Client {
 
 model Services {
   id                 Int       @id @default(autoincrement())
-  clientName         String
+  code               String    @unique // SC-0001
+  clientId           Int
+  clientName         String    // denormalized for performance
   recordType         String    @default("خدمة لمرة واحدة") // خدمة لمرة واحدة | عقد / اشتراك
   title              String
   startDate          String?
@@ -39,26 +43,28 @@ model Services {
   description        String?
   notes              String?
   createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  clientId  Int
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
   payments  Payments[]
 }
 
 model Payments {
   id                 Int       @id @default(autoincrement())
-  clientName         String
-  amountDue          Float?
-  amountPaid         Float?
+  code               String    @unique // P-0001
+  clientId           Int
+  serviceId          Int
+  clientName         String    // denormalized
+  amountDue          Float     @default(0)
+  amountPaid         Float     @default(0)
   dueDate            String?
   actualPaymentDate  String?
   paymentMethod      String    @default("تحويل بنكي") // تحويل بنكي | نقداً | شيك | أخرى
   status             String    @default("قادم") // مدفوع كامل | جزئي | متأخر | قادم
   notes              String?
   createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  clientId   Int
   service    Services @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  serviceId  Int
 }

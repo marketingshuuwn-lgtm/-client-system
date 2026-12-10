@@ -8,6 +8,7 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await req.json();
+
     const client = await prisma.client.findUnique({
       where: { id: Number(body.clientId) },
     });
@@ -17,6 +18,7 @@ export async function PUT(
         { status: 400 }
       );
     }
+
     const service = await prisma.services.findUnique({
       where: { id: Number(body.serviceId) },
     });
@@ -26,14 +28,15 @@ export async function PUT(
         { status: 400 }
       );
     }
+
     const payment = await prisma.payments.update({
       where: { id: Number(id) },
       data: {
         clientId: Number(body.clientId),
         serviceId: Number(body.serviceId),
         clientName: client.name,
-        amountDue: body.amountDue ? Number(body.amountDue) : null,
-        amountPaid: body.amountPaid ? Number(body.amountPaid) : null,
+        amountDue: body.amountDue != null ? Number(body.amountDue) : 0,
+        amountPaid: body.amountPaid != null ? Number(body.amountPaid) : 0,
         dueDate: body.dueDate || null,
         actualPaymentDate: body.actualPaymentDate || null,
         paymentMethod: body.paymentMethod || "تحويل بنكي",

@@ -8,6 +8,14 @@ export async function PUT(
   try {
     const { id } = await params;
     const body = await req.json();
+
+    if (!body.title || !String(body.title).trim()) {
+      return NextResponse.json(
+        { error: "عنوان الخدمة أو العقد مطلوب" },
+        { status: 400 }
+      );
+    }
+
     const client = await prisma.client.findUnique({
       where: { id: Number(body.clientId) },
     });
@@ -17,13 +25,14 @@ export async function PUT(
         { status: 400 }
       );
     }
+
     const service = await prisma.services.update({
       where: { id: Number(id) },
       data: {
         clientId: Number(body.clientId),
         clientName: client.name,
         recordType: body.recordType || "خدمة لمرة واحدة",
-        title: body.title,
+        title: String(body.title).trim(),
         startDate: body.startDate || null,
         endDate: body.endDate || null,
         durationMonths: body.durationMonths ? Number(body.durationMonths) : null,
