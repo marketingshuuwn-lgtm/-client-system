@@ -34,17 +34,17 @@ export default function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-ink-900/40 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-[#202e28]/40 backdrop-blur-sm animate-fade-in"
         onClick={onClose}
       />
       <div
-        className={`relative bg-white rounded-2xl shadow-2xl w-full ${maxWidth} max-h-[90vh] flex flex-col animate-scale-in`}
+        className={`relative bg-[#fafbf7] rounded-2xl shadow-2xl w-full ${maxWidth} max-h-[90vh] flex flex-col animate-scale-in border border-[#dfe5dc]`}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-ink-100">
-          <h3 className="text-lg font-bold text-ink-900">{title}</h3>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#dfe5dc]">
+          <h3 className="text-lg font-bold text-[#202e28]">{title}</h3>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-ink-400 hover:bg-ink-100 hover:text-ink-700 transition-colors"
+            className="w-9 h-9 rounded-lg flex items-center justify-center text-[#667068] hover:bg-[#eef2e9] hover:text-[#202e28] transition-colors"
             aria-label="إغلاق"
           >
             <svg
