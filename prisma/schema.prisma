@@ -1,0 +1,64 @@
+// Prisma schema for the client management system (نظام إدارة العملاء)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Client {
+  id               Int       @id @default(autoincrement())
+  name             String
+  organization     String?
+  phone            String?
+  email            String?
+  firstContactDate String?
+  status           String    @default("محتمل") // نشط | متوقف | محتمل
+  notes            String?
+  updatedAt        DateTime  @default(now())
+
+  services Services[]
+  payments Payments[]
+}
+
+model Services {
+  id                 Int       @id @default(autoincrement())
+  clientName         String
+  recordType         String    @default("خدمة لمرة واحدة") // خدمة لمرة واحدة | عقد / اشتراك
+  title              String
+  startDate          String?
+  endDate            String?
+  durationMonths     Int?
+  totalValue         Float?
+  paymentMethod      String    @default("مرة واحدة") // مرة واحدة | شهري | ربع سنوي | حسب الإنجاز
+  expectedPayments   Int?
+  status             String    @default("جاري") // جاري | مكتمل | منتهي | ملغي | متوقف
+  description        String?
+  notes              String?
+  createdAt          DateTime  @default(now())
+
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId  Int
+  payments  Payments[]
+}
+
+model Payments {
+  id                 Int       @id @default(autoincrement())
+  clientName         String
+  amountDue          Float?
+  amountPaid         Float?
+  dueDate            String?
+  actualPaymentDate  String?
+  paymentMethod      String    @default("تحويل بنكي") // تحويل بنكي | نقداً | شيك | أخرى
+  status             String    @default("قادم") // مدفوع كامل | جزئي | متأخر | قادم
+  notes              String?
+  createdAt          DateTime  @default(now())
+
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   Int
+  service    Services @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId  Int
+}
