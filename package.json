@@ -10,18 +10,12 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
-    "@prisma/adapter-better-sqlite3": "^7.10.1",
-    "@prisma/client": "^7.10.1",
-    "better-sqlite3": "^13.2.0",
     "clsx": "^2.1.1",
-    "dotenv": "^18.0.10",
     "next": "16.5.1",
-    "prisma": "^8.0.0-rc.42",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@prisma/prisma7": "^7.10.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -30,9 +24,5 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
-  },
-  "allowScripts": {
-    "better-sqlite3@12.11.1": true,
-    "better-sqlite3@13.2.0": true
   }
 }
