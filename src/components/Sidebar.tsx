@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import NaqrahLogo from "./NaqrahLogo";
 
 type NavItem = {
   href: string;
@@ -14,7 +15,7 @@ const navItems: NavItem[] = [
   {
     href: "/",
     label: "لوحة المعلومات",
-    color: "text-brand-600 bg-brand-50",
+    color: "text-[#194c3c] bg-[#eef2e9]",
     icon: (
       <svg
         className="w-5 h-5"
@@ -30,7 +31,7 @@ const navItems: NavItem[] = [
   {
     href: "/clients",
     label: "العملاء",
-    color: "text-brand-600 bg-brand-50",
+    color: "text-[#194c3c] bg-[#eef2e9]",
     icon: (
       <svg
         className="w-5 h-5"
@@ -46,7 +47,7 @@ const navItems: NavItem[] = [
   {
     href: "/services",
     label: "الخدمات والعقود",
-    color: "text-emerald-600 bg-emerald-50",
+    color: "text-[#194c3c] bg-[#eef2e9]",
     icon: (
       <svg
         className="w-5 h-5"
@@ -62,7 +63,7 @@ const navItems: NavItem[] = [
   {
     href: "/payments",
     label: "التحصيل",
-    color: "text-red-600 bg-red-50",
+    color: "text-[#194c3c] bg-[#eef2e9]",
     icon: (
       <svg
         className="w-5 h-5"
@@ -81,26 +82,16 @@ export default function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed top-0 right-0 bottom-0 w-72 bg-white border-l border-ink-200 z-30 flex flex-col">
+    <aside className="fixed top-0 right-0 bottom-0 w-72 bg-[#fafbf7] border-l border-[#dfe5dc] z-30 flex flex-col">
       {/* Brand */}
-      <div className="px-6 py-6 border-b border-ink-100">
+      <div className="px-6 py-6 border-b border-[#dfe5dc]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
-            <svg
-              className="w-6 h-6"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-            >
-              <path d="M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
-            </svg>
-          </div>
+          <NaqrahLogo size={40} />
           <div>
-            <h1 className="text-lg font-bold text-ink-900 leading-tight">
+            <h1 className="text-lg font-bold text-[#202e28] leading-tight">
               نظام إدارة العملاء
             </h1>
-            <p className="text-xs text-ink-500">إدارة متكاملة وسهلة</p>
+            <p className="text-xs text-[#667068]">وكالة نقرة</p>
           </div>
         </div>
       </div>
@@ -118,13 +109,15 @@ export default function Sidebar() {
               href={item.href}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-150 ${
                 active
-                  ? "bg-brand-50 text-brand-700 shadow-sm"
-                  : "text-ink-600 hover:bg-ink-50 hover:text-ink-900"
+                  ? "bg-[#194c3c] text-[#fafbf7] shadow-sm"
+                  : "text-[#667068] hover:bg-[#eef2e9] hover:text-[#202e28]"
               }`}
             >
               <span
                 className={`flex items-center justify-center w-9 h-9 rounded-lg ${
-                  active ? item.color : "text-ink-400 bg-ink-50"
+                  active
+                    ? "bg-[#d4ef9a]/20 text-[#d4ef9a]"
+                    : "text-[#667068] bg-[#eef2e9]"
                 }`}
               >
                 {item.icon}
@@ -136,9 +129,9 @@ export default function Sidebar() {
       </nav>
 
       {/* Footer */}
-      <div className="px-6 py-4 border-t border-ink-100">
-        <p className="text-xs text-ink-400 text-center">
-          نظام إدارة العملاء © 2026
+      <div className="px-6 py-4 border-t border-[#dfe5dc]">
+        <p className="text-xs text-[#667068] text-center">
+          وكالة نقرة © 2026
         </p>
       </div>
     </aside>

@@ -1,35 +1,50 @@
 @import "tailwindcss";
 
+/* Naqrah visual identity (from Repprt) */
 @theme {
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-800: #1e40af;
-  --color-brand-900: #1e3a8a;
+  --color-brand-50: #eef2e9;
+  --color-brand-100: #dfe5dc;
+  --color-brand-200: #c5d0c2;
+  --color-brand-300: #9bb39a;
+  --color-brand-400: #6d9470;
+  --color-brand-500: #194c3c;
+  --color-brand-600: #194c3c;
+  --color-brand-700: #143d30;
+  --color-brand-800: #0f2f25;
+  --color-brand-900: #0a2119;
 
-  --color-ink-50: #f8fafc;
-  --color-ink-100: #f1f5f9;
-  --color-ink-200: #e2e8f0;
-  --color-ink-300: #cbd5e1;
-  --color-ink-400: #94a3b8;
-  --color-ink-500: #64748b;
-  --color-ink-600: #475569;
-  --color-ink-700: #334155;
-  --color-ink-800: #1e293b;
-  --color-ink-900: #0f172a;
+  --color-lime-50: #f7fceb;
+  --color-lime-100: #eef8d4;
+  --color-lime-200: #d4ef9a;
+  --color-lime-300: #c0e66f;
+  --color-lime-400: #a8d94a;
 
-  --font-sans: "Cairo", "Segoe UI", "Tahoma", sans-serif;
+  --color-ink-50: #fafbf7;
+  --color-ink-100: #eef2e9;
+  --color-ink-200: #dfe5dc;
+  --color-ink-300: #c5d0c2;
+  --color-ink-400: #8a9688;
+  --color-ink-500: #667068;
+  --color-ink-600: #4a534c;
+  --color-ink-700: #35403a;
+  --color-ink-800: #202e28;
+  --color-ink-900: #202e28;
+
+  --color-paper: #fafbf7;
+  --color-soft: #eef2e9;
+  --color-line: #dfe5dc;
+  --color-muted: #667068;
+  --color-green: #194c3c;
+  --color-lime: #d4ef9a;
+
+  --font-sans: "Cairo", "Readex Pro", "Segoe UI", "Tahoma", sans-serif;
+  --radius-card: 22px;
 }
 
 html,
 body {
-  background: #f5f7fb;
-  color: #0f172a;
+  background: #eef2e9;
+  color: #202e28;
   font-family: var(--font-sans);
 }
 
@@ -37,20 +52,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Custom scrollbar */
+/* Custom scrollbar — Naqrah style */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+  background: rgba(25, 76, 60, 0.18);
+  border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(25, 76, 60, 0.32);
 }
 
 /* Fade-in animation */
@@ -68,4 +83,11 @@ body {
 }
 .animate-scale-in {
   animation: scaleIn 0.18s ease-out;
+}
+
+/* Subtle studio grid (optional utility) */
+.studio-grid {
+  background-color: #e9eee4;
+  background-image: radial-gradient(rgba(25, 76, 60, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
