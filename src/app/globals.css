@@ -37,7 +37,7 @@
   --color-green: #194c3c;
   --color-lime: #d4ef9a;
 
-  --font-sans: "Cairo", "Readex Pro", "Segoe UI", "Tahoma", sans-serif;
+  --font-sans: var(--font-readex), "Readex Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-card: 22px;
 }
 
@@ -46,6 +46,13 @@ body {
   background: #eef2e9;
   color: #202e28;
   font-family: var(--font-sans);
+}
+
+input,
+button,
+textarea,
+select {
+  font-family: inherit;
 }
 
 * {

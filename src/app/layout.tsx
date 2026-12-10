@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { Cairo } from "next/font/google";
+import { Readex_Pro } from "next/font/google";
 import "./globals.css";
 import Sidebar from "@/components/Sidebar";
 
-const cairo = Cairo({
+const readexPro = Readex_Pro({
   subsets: ["arabic", "latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-readex",
 });
 
 export const metadata: Metadata = {
@@ -19,9 +20,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className={readexPro.variable}>
       <body
-        className={`${cairo.className} min-h-screen bg-[#eef2e9] text-[#202e28] antialiased`}
+        className={`${readexPro.className} min-h-screen bg-[#eef2e9] text-[#202e28] antialiased`}
       >
         <div className="flex min-h-screen">
           <Sidebar />
