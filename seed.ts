@@ -17,6 +17,7 @@ async function main() {
   // Clients
   const c1 = await prisma.client.create({
     data: {
+      code: "C-0001",
       name: "محمد العتيبي",
       organization: "شركة التقنية المتقدمة",
       phone: "0551234567",
@@ -28,6 +29,7 @@ async function main() {
   });
   const c2 = await prisma.client.create({
     data: {
+      code: "C-0002",
       name: "نورة السالم",
       organization: "مؤسسة الريادة للأعمال",
       phone: "0509876543",
@@ -39,6 +41,7 @@ async function main() {
   });
   const c3 = await prisma.client.create({
     data: {
+      code: "C-0003",
       name: "خالد الدوسري",
       organization: "مكتب الدوسري للاستشارات",
       phone: "0533456789",
@@ -50,6 +53,7 @@ async function main() {
   });
   const c4 = await prisma.client.create({
     data: {
+      code: "C-0004",
       name: "سارة القحطاني",
       organization: "شركة الإبداع الرقمي",
       phone: "0544567890",
@@ -63,6 +67,7 @@ async function main() {
   // Services
   const s1 = await prisma.services.create({
     data: {
+      code: "SC-0001",
       clientId: c1.id,
       clientName: c1.name,
       recordType: "عقد / اشتراك",
@@ -80,6 +85,7 @@ async function main() {
 
   const s2 = await prisma.services.create({
     data: {
+      code: "SC-0002",
       clientId: c1.id,
       clientName: c1.name,
       recordType: "خدمة لمرة واحدة",
@@ -97,6 +103,7 @@ async function main() {
 
   const s3 = await prisma.services.create({
     data: {
+      code: "SC-0003",
       clientId: c2.id,
       clientName: c2.name,
       recordType: "عقد / اشتراك",
@@ -113,6 +120,7 @@ async function main() {
 
   const s4 = await prisma.services.create({
     data: {
+      code: "SC-0004",
       clientId: c3.id,
       clientName: c3.name,
       recordType: "خدمة لمرة واحدة",
@@ -131,6 +139,7 @@ async function main() {
   // Payments
   await prisma.payments.create({
     data: {
+      code: "P-0001",
       clientId: c1.id,
       serviceId: s1.id,
       clientName: c1.name,
@@ -144,6 +153,7 @@ async function main() {
   });
   await prisma.payments.create({
     data: {
+      code: "P-0002",
       clientId: c1.id,
       serviceId: s1.id,
       clientName: c1.name,
@@ -158,6 +168,7 @@ async function main() {
   });
   await prisma.payments.create({
     data: {
+      code: "P-0003",
       clientId: c1.id,
       serviceId: s1.id,
       clientName: c1.name,
@@ -171,6 +182,7 @@ async function main() {
   });
   await prisma.payments.create({
     data: {
+      code: "P-0004",
       clientId: c2.id,
       serviceId: s3.id,
       clientName: c2.name,
@@ -184,6 +196,7 @@ async function main() {
   });
   await prisma.payments.create({
     data: {
+      code: "P-0005",
       clientId: c2.id,
       serviceId: s3.id,
       clientName: c2.name,
@@ -196,6 +209,7 @@ async function main() {
   });
   await prisma.payments.create({
     data: {
+      code: "P-0006",
       clientId: c3.id,
       serviceId: s4.id,
       clientName: c3.name,

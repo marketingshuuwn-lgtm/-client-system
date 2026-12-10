@@ -7,6 +7,7 @@ import { TextField, SelectField, TextArea, Button, Badge } from "@/components/ui
 
 type Client = {
   id: number;
+  code: string;
   name: string;
   organization: string | null;
   phone: string | null;
@@ -116,6 +117,7 @@ export default function ClientsPage() {
     const matchesSearch =
       !search ||
       c.name.includes(search) ||
+      (c.code || "").includes(search) ||
       (c.organization || "").includes(search) ||
       (c.phone || "").includes(search);
     const matchesStatus = statusFilter === "الكل" || c.status === statusFilter;
@@ -147,7 +149,7 @@ export default function ClientsPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="بحث بالاسم أو الجهة أو الجوال..."
+              placeholder="بحث بالاسم أو الرمز أو الجهة أو الجوال..."
               className="w-full px-4 py-2.5 pr-10 rounded-xl border border-ink-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
             />
             <svg
@@ -180,7 +182,7 @@ export default function ClientsPage() {
             <div className="p-12 text-center">
               <div className="w-16 h-16 mx-auto rounded-2xl bg-ink-50 flex items-center justify-center mb-3 text-ink-300">
                 <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M17 20h5v-2a4 4 0 0 0-3-3.87M9 20H4v-2a4 4 0 0 1 3-3.87m6-1.13a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm6 0a4 4 0 1 0-4-4 4 4 0 0 0 4 4z" />
+                  <path d="M17 20h5v-2a4 4 0 0 0-3-3.87M9 20H4v-2a4 4 0 0 1 3-3.87m6-1.13a4 4 0 1 0-4-4 4 4 0 0 0 4 4z" />
                 </svg>
               </div>
               <p className="text-ink-500 font-medium">لا يوجد عملاء مطابقون</p>
@@ -191,7 +193,7 @@ export default function ClientsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-ink-50 text-ink-600 text-xs">
-                    <th className="px-4 py-3 text-right font-medium">#</th>
+                    <th className="px-4 py-3 text-right font-medium">الرمز</th>
                     <th className="px-4 py-3 text-right font-medium">اسم العميل</th>
                     <th className="px-4 py-3 text-right font-medium">الجهة</th>
                     <th className="px-4 py-3 text-right font-medium">الجوال</th>
@@ -205,8 +207,8 @@ export default function ClientsPage() {
                 <tbody className="divide-y divide-ink-100">
                   {filtered.map((c) => (
                     <tr key={c.id} className="hover:bg-ink-50/50 transition-colors">
-                      <td className="px-4 py-3 text-ink-400 font-mono text-xs">
-                        {c.id}
+                      <td className="px-4 py-3 text-ink-500 font-mono text-xs font-medium">
+                        {c.code || `C-${String(c.id).padStart(4, "0")}`}
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-ink-900">{c.name}</div>
