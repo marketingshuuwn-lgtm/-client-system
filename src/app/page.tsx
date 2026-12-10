@@ -3,19 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
+import { getDashboardStats } from "@/lib/store";
 
-type Stats = {
-  clients: number;
-  activeClients: number;
-  services: number;
-  ongoingServices: number;
-  paymentsCount: number;
-  totalDue: number;
-  totalPaid: number;
-  totalRemaining: number;
-  latePayments: number;
-  upcomingPayments: number;
-};
+type Stats = ReturnType<typeof getDashboardStats>;
 
 function formatCurrency(n: number) {
   if (!n && n !== 0) return "—";
@@ -30,10 +20,8 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/dashboard")
-      .then((r) => r.json())
-      .then((d) => setStats(d))
-      .finally(() => setLoading(false));
+    setStats(getDashboardStats());
+    setLoading(false);
   }, []);
 
   const cards = [
@@ -87,7 +75,6 @@ export default function DashboardPage() {
       />
 
       <div className="p-8">
-        {/* Welcome banner */}
         <div className="mb-6 rounded-2xl bg-gradient-to-l from-[#194c3c] to-[#143d30] p-6 text-[#fafbf7] shadow-lg shadow-[#194c3c]/20">
           <h2 className="text-xl font-bold mb-1">
             أهلاً بك في نظام إدارة العملاء 👋
@@ -97,7 +84,6 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {/* Stats grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {loading
             ? Array.from({ length: 4 }).map((_, i) => (
@@ -115,33 +101,19 @@ export default function DashboardPage() {
                   <div
                     className={`w-11 h-11 rounded-xl bg-gradient-to-br ${c.color} flex items-center justify-center text-white mb-3 shadow-md`}
                   >
-                    <svg
-                      className="w-6 h-6"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
+                    <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       {c.icon}
                     </svg>
                   </div>
-                  <div className="text-2xl font-bold text-[#202e28] mb-0.5">
-                    {c.value}
-                  </div>
+                  <div className="text-2xl font-bold text-[#202e28] mb-0.5">{c.value}</div>
                   <div className="text-sm text-[#667068]">{c.label}</div>
-                  {c.sub && (
-                    <div className="text-xs text-[#8a9688] mt-1">{c.sub}</div>
-                  )}
+                  {c.sub && <div className="text-xs text-[#8a9688] mt-1">{c.sub}</div>}
                 </Link>
               ))}
         </div>
 
-        {/* Quick actions */}
         <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Link
-            href="/clients"
-            className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-5 hover:shadow-md hover:border-[#194c3c]/30 transition-all"
-          >
+          <Link href="/clients" className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-5 hover:shadow-md hover:border-[#194c3c]/30 transition-all">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#eef2e9] text-[#194c3c] flex items-center justify-center">
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -154,11 +126,7 @@ export default function DashboardPage() {
               </div>
             </div>
           </Link>
-
-          <Link
-            href="/services"
-            className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-5 hover:shadow-md hover:border-[#194c3c]/30 transition-all"
-          >
+          <Link href="/services" className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-5 hover:shadow-md hover:border-[#194c3c]/30 transition-all">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#eef2e9] text-[#194c3c] flex items-center justify-center">
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -171,11 +139,7 @@ export default function DashboardPage() {
               </div>
             </div>
           </Link>
-
-          <Link
-            href="/payments"
-            className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-5 hover:shadow-md hover:border-[#194c3c]/30 transition-all"
-          >
+          <Link href="/payments" className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-5 hover:shadow-md hover:border-[#194c3c]/30 transition-all">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-[#eef2e9] text-[#194c3c] flex items-center justify-center">
                 <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -190,29 +154,25 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        {/* System info */}
         <div className="mt-8 bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-6">
           <h3 className="font-bold text-[#202e28] mb-3">حول النظام</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
             <div className="p-4 rounded-xl bg-[#eef2e9]/80 border border-[#dfe5dc]">
               <div className="font-semibold text-[#194c3c] mb-1">العملاء</div>
-              <p className="text-[#667068] text-xs leading-relaxed">
-                إدارة بيانات العملاء، الجهات، أرقام التواصل، والحالة (نشط/متوقف/محتمل).
-              </p>
+              <p className="text-[#667068] text-xs leading-relaxed">إدارة بيانات العملاء، الجهات، أرقام التواصل، والحالة.</p>
             </div>
             <div className="p-4 rounded-xl bg-[#eef2e9]/80 border border-[#dfe5dc]">
               <div className="font-semibold text-[#194c3c] mb-1">الخدمات والعقود</div>
-              <p className="text-[#667068] text-xs leading-relaxed">
-                تسجيل الخدمات لمرة واحدة أو الاشتراكات والعقود مع تتبع المدفوعات والمدد.
-              </p>
+              <p className="text-[#667068] text-xs leading-relaxed">تسجيل الخدمات لمرة واحدة أو الاشتراكات والعقود.</p>
             </div>
             <div className="p-4 rounded-xl bg-[#eef2e9]/80 border border-[#dfe5dc]">
               <div className="font-semibold text-[#194c3c] mb-1">التحصيل</div>
-              <p className="text-[#667068] text-xs leading-relaxed">
-                متابعة المستحقات والمدفوعات والمتبقي مع حالة كل دفعة (مدفوع/جزئي/متأخر/قادم).
-              </p>
+              <p className="text-[#667068] text-xs leading-relaxed">متابعة المستحقات والمدفوعات والمتبقي.</p>
             </div>
           </div>
+          <p className="mt-4 text-xs text-[#667068]">
+            💾 البيانات تُحفظ محلياً في متصفحك (localStorage) — لا تحتاج قاعدة بيانات.
+          </p>
         </div>
       </div>
     </>
