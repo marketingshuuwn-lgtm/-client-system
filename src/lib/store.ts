@@ -31,6 +31,8 @@ export type Service = {
   clientName: string;
   title: string;
   amount: number | null;
+  /** مدة تقريبية للتنفيذ (نص حر مثل: 3–5 أيام) */
+  approxDuration: string | null;
   deliveryDate: string | null;
   status: string;
   notes: string | null;
@@ -83,8 +85,8 @@ type StoreData = {
   };
 };
 
-const STORAGE_KEY = "naqrah-client-system-v2";
-const STORE_VERSION = 2;
+const STORAGE_KEY = "naqrah-client-system-v3";
+const STORE_VERSION = 3;
 
 function now() {
   return new Date().toISOString();
@@ -110,9 +112,7 @@ function defaultSeed(): StoreData {
         referredById: null,
         notes:
           "تغيّر الاسم التجاري من بصمة إيما. خصم إحالة سوق لي — إجمالي المتفق بعد الخصم 500 بدل 850 (ملف 250 + موقع 600).",
-        contacts: [
-          { id: 1, name: "مصطفى", role: "جهة التواصل", phone: "" },
-        ],
+        contacts: [{ id: 1, name: "مصطفى", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
       },
@@ -125,9 +125,7 @@ function defaultSeed(): StoreData {
         status: "نشط",
         referredById: 1,
         notes: "من طرف مصطفى. خصم إحالة — الإجمالي بعد الخصم 500. جلب عميلاً إضافياً (ناصر).",
-        contacts: [
-          { id: 2, name: "عبدالرزاق", role: "جهة التواصل", phone: "" },
-        ],
+        contacts: [{ id: 2, name: "عبدالرزاق", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
       },
@@ -140,9 +138,7 @@ function defaultSeed(): StoreData {
         status: "نشط",
         referredById: 2,
         notes: "من طرف عبدالرزاق. بدأت كفحص/إصلاح ملف ثم صارت ملف تجاري جديد — الإجمالي 250.",
-        contacts: [
-          { id: 3, name: "ناصر", role: "جهة التواصل", phone: "" },
-        ],
+        contacts: [{ id: 3, name: "ناصر", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
       },
@@ -172,6 +168,7 @@ function defaultSeed(): StoreData {
         clientName: "نوف الرويلي محل 4",
         title: "ملف تجاري على جوجل",
         amount: 250,
+        approxDuration: null,
         deliveryDate: "2026-10-06",
         status: "مكتمل",
         notes: "ضمن اتفاق إجمالي بعد الخصم 500 مع الموقع",
@@ -185,6 +182,7 @@ function defaultSeed(): StoreData {
         clientName: "نوف الرويلي محل 4",
         title: "موقع إلكتروني",
         amount: 600,
+        approxDuration: null,
         deliveryDate: "2026-10-05",
         status: "مكتمل",
         notes: "ضمن اتفاق إجمالي بعد الخصم 500 مع الملف",
@@ -198,6 +196,7 @@ function defaultSeed(): StoreData {
         clientName: "مؤسسة سلطان العتيبي الزراعية",
         title: "ملف تجاري على جوجل",
         amount: 250,
+        approxDuration: null,
         deliveryDate: "2026-10-05",
         status: "مكتمل",
         notes: "ضمن اتفاق بعد الخصم 500 مع الموقع",
@@ -211,6 +210,7 @@ function defaultSeed(): StoreData {
         clientName: "مؤسسة سلطان العتيبي الزراعية",
         title: "موقع إلكتروني",
         amount: 250,
+        approxDuration: null,
         deliveryDate: "2026-10-04",
         status: "مكتمل",
         notes: "ضمن اتفاق بعد الخصم 500 مع الملف",
@@ -224,6 +224,7 @@ function defaultSeed(): StoreData {
         clientName: "مؤسسة سلطانة الزراعية",
         title: "ملف تجاري جديد",
         amount: 250,
+        approxDuration: null,
         deliveryDate: null,
         status: "جاري",
         notes: "كانت فحص/إصلاح ملف (100–150) ثم اتُفق على ملف تجاري جديد — 250",
@@ -237,6 +238,7 @@ function defaultSeed(): StoreData {
         clientName: "سكون كافية",
         title: "إعلانات / ملف تجاري",
         amount: null,
+        approxDuration: null,
         deliveryDate: null,
         status: "جاري",
         notes: "عربون 170 — جاري العمل بعد عرض الخطة 16/12",
@@ -335,21 +337,50 @@ function defaultSeed(): StoreData {
   };
 }
 
+function normalizeService(s: Partial<Service> & { id: number }): Service {
+  return {
+    id: s.id,
+    code: s.code || `SC-${pad(s.id)}`,
+    clientId: s.clientId || 0,
+    clientName: s.clientName || "",
+    title: s.title || "",
+    amount: s.amount ?? null,
+    approxDuration: s.approxDuration ?? null,
+    deliveryDate: s.deliveryDate ?? null,
+    status: s.status || "جاري",
+    notes: s.notes ?? null,
+    createdAt: s.createdAt || now(),
+    updatedAt: s.updatedAt || now(),
+  };
+}
+
 function load(): StoreData {
   if (typeof window === "undefined") return defaultSeed();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
+      // ترقية من v2 إن وُجد
+      const legacy = localStorage.getItem("naqrah-client-system-v2");
+      if (legacy) {
+        const old = JSON.parse(legacy) as StoreData;
+        old.version = STORE_VERSION;
+        old.services = (old.services || []).map((s) =>
+          normalizeService({ ...s, approxDuration: (s as Service).approxDuration })
+        );
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(old));
+        return old;
+      }
       const seed = defaultSeed();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
       return seed;
     }
     const data = JSON.parse(raw) as StoreData;
     if (!data.version || data.version < STORE_VERSION) {
-      const seed = defaultSeed();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
-      return seed;
+      data.version = STORE_VERSION;
+      data.services = (data.services || []).map((s) => normalizeService(s));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
+    data.services = (data.services || []).map((s) => normalizeService(s));
     return data;
   } catch {
     return defaultSeed();
@@ -451,6 +482,7 @@ export function createService(
   const id = data.nextIds.service++;
   const service: Service = {
     ...input,
+    approxDuration: input.approxDuration ?? null,
     id,
     code: `SC-${pad(id)}`,
     clientName: client.name,
