@@ -19,7 +19,7 @@ export function TextField({
 }) {
   return (
     <label className="block">
-      <span className="block text-sm font-medium text-ink-700 mb-1.5">
+      <span className="block text-sm font-medium text-[#35403a] mb-1.5">
         {label} {required && <span className="text-red-500">*</span>}
       </span>
       <input
@@ -27,7 +27,7 @@ export function TextField({
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full px-3.5 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-900 text-sm placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-all"
+        className="w-full px-3.5 py-2.5 rounded-xl border border-[#dfe5dc] bg-white text-[#202e28] text-sm placeholder:text-[#8a9688] focus:outline-none focus:ring-2 focus:ring-[#194c3c]/30 focus:border-[#194c3c] transition-all"
       />
     </label>
   );
@@ -48,20 +48,13 @@ export function SelectField({
 }) {
   return (
     <label className="block">
-      <span className="block text-sm font-medium text-ink-700 mb-1.5">
+      <span className="block text-sm font-medium text-[#35403a] mb-1.5">
         {label} {required && <span className="text-red-500">*</span>}
       </span>
       <select
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3.5 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-all appearance-none bg-no-repeat"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>\")",
-          backgroundPosition: "left 0.75rem center",
-          backgroundSize: "1.25rem",
-          paddingLeft: "2.5rem",
-        }}
+        className="w-full px-3.5 py-2.5 rounded-xl border border-[#dfe5dc] bg-white text-[#202e28] text-sm focus:outline-none focus:ring-2 focus:ring-[#194c3c]/30 focus:border-[#194c3c] transition-all"
       >
         {options.map((o) => (
           <option key={o} value={o}>
@@ -90,20 +83,13 @@ export function SelectFieldKV({
 }) {
   return (
     <label className="block">
-      <span className="block text-sm font-medium text-ink-700 mb-1.5">
+      <span className="block text-sm font-medium text-[#35403a] mb-1.5">
         {label} {required && <span className="text-red-500">*</span>}
       </span>
       <select
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3.5 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-900 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-all appearance-none bg-no-repeat"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'><path d='M6 9l6 6 6-6'/></svg>\")",
-          backgroundPosition: "left 0.75rem center",
-          backgroundSize: "1.25rem",
-          paddingLeft: "2.5rem",
-        }}
+        className="w-full px-3.5 py-2.5 rounded-xl border border-[#dfe5dc] bg-white text-[#202e28] text-sm focus:outline-none focus:ring-2 focus:ring-[#194c3c]/30 focus:border-[#194c3c] transition-all"
       >
         {placeholder && <option value="">{placeholder}</option>}
         {!placeholder && <option value="">— اختر —</option>}
@@ -130,15 +116,13 @@ export function TextArea({
 }) {
   return (
     <label className="block">
-      <span className="block text-sm font-medium text-ink-700 mb-1.5">
-        {label}
-      </span>
+      <span className="block text-sm font-medium text-[#35403a] mb-1.5">{label}</span>
       <textarea
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         rows={3}
-        className="w-full px-3.5 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-900 text-sm placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition-all resize-y"
+        className="w-full px-3.5 py-2.5 rounded-xl border border-[#dfe5dc] bg-white text-[#202e28] text-sm placeholder:text-[#8a9688] focus:outline-none focus:ring-2 focus:ring-[#194c3c]/30 focus:border-[#194c3c] transition-all resize-y"
       />
     </label>
   );
@@ -160,13 +144,10 @@ export function Button({
   disabled?: boolean;
 }) {
   const variants = {
-    primary:
-      "bg-brand-600 text-white hover:bg-brand-700 shadow-sm shadow-brand-600/20",
-    secondary:
-      "bg-white text-ink-700 border border-ink-200 hover:bg-ink-50",
-    danger:
-      "bg-red-600 text-white hover:bg-red-700 shadow-sm shadow-red-600/20",
-    ghost: "text-ink-600 hover:bg-ink-100",
+    primary: "bg-[#194c3c] text-[#fafbf7] hover:bg-[#143d30] shadow-sm",
+    secondary: "bg-white text-[#35403a] border border-[#dfe5dc] hover:bg-[#eef2e9]",
+    danger: "bg-red-600 text-white hover:bg-red-700 shadow-sm",
+    ghost: "text-[#667068] hover:bg-[#eef2e9]",
   };
   const sizes = {
     sm: "px-3 py-1.5 text-xs",
@@ -189,25 +170,22 @@ export function Button({
 }
 
 const statusColors: Record<string, string> = {
-  // clients
-  "نشط": "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "متوقف": "bg-ink-100 text-ink-600 border-ink-200",
-  "محتمل": "bg-amber-50 text-amber-700 border-amber-200",
-  // services
-  "جاري": "bg-blue-50 text-blue-700 border-blue-200",
-  "مكتمل": "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "منتهي": "bg-ink-100 text-ink-600 border-ink-200",
-  "ملغي": "bg-red-50 text-red-700 border-red-200",
-  // payments
-  "مدفوع كامل": "bg-emerald-50 text-emerald-700 border-emerald-200",
-  "جزئي": "bg-blue-50 text-blue-700 border-blue-200",
-  "متأخر": "bg-red-50 text-red-700 border-red-200",
-  "قادم": "bg-amber-50 text-amber-700 border-amber-200",
+  نشط: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  متوقف: "bg-[#eef2e9] text-[#667068] border-[#dfe5dc]",
+  محتمل: "bg-amber-50 text-amber-700 border-amber-200",
+  جاري: "bg-blue-50 text-blue-700 border-blue-200",
+  مكتمل: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  منتهي: "bg-[#eef2e9] text-[#667068] border-[#dfe5dc]",
+  ملغي: "bg-red-50 text-red-700 border-red-200",
+  مسددة: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  "بدون إيصال": "bg-slate-50 text-slate-700 border-slate-200",
+  مطلوبة: "bg-red-50 text-red-700 border-red-200",
+  منتظرة: "bg-amber-50 text-amber-700 border-amber-200",
 };
 
 export function Badge({ status }: { status: string }) {
   const color =
-    statusColors[status] || "bg-ink-100 text-ink-600 border-ink-200";
+    statusColors[status] || "bg-[#eef2e9] text-[#667068] border-[#dfe5dc]";
   return (
     <span
       className={clsx(
@@ -216,6 +194,22 @@ export function Badge({ status }: { status: string }) {
       )}
     >
       {status}
+    </span>
+  );
+}
+
+/** شارة سوق لي مع العدد */
+export function SouqLiBadge({ count }: { count: number }) {
+  if (!count || count < 1) return null;
+  return (
+    <span
+      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#194c3c] text-[#d4ef9a] border border-[#194c3c]"
+      title={`جلب ${count} عميل`}
+    >
+      سوق لي
+      <span className="min-w-[1.1rem] h-4 px-1 rounded-full bg-[#d4ef9a] text-[#194c3c] text-[10px] flex items-center justify-center">
+        {count}
+      </span>
     </span>
   );
 }
