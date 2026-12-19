@@ -25,6 +25,14 @@ import {
   type Service,
   type Contract,
 } from "@/lib/store";
+import {
+  SERVICE_CATALOG,
+  ADDON_DISCOUNT_PERCENT,
+  priceAfterAddonDiscount,
+  getCatalogSections,
+  findCatalogItem,
+  type CatalogItem,
+} from "@/lib/catalog";
 
 const SERVICE_STATUS = ["جاري", "مكتمل", "متوقف", "ملغي"];
 const CONTRACT_STATUS = ["جاري", "مكتمل", "منتهي", "متوقف", "ملغي"];
@@ -35,7 +43,7 @@ function formatCurrency(n: number | null | undefined) {
 }
 
 export default function ServicesPage() {
-  const [tab, setTab] = useState<"services" | "contracts">("services");
+  const [tab, setTab] = useState<"services" | "contracts" | "catalog">("services");
   const [services, setServices] = useState<Service[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -45,6 +53,8 @@ export default function ServicesPage() {
   const [editId, setEditId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [catalogId, setCatalogId] = useState("");
+  const [applyAddonDiscount, setApplyAddonDiscount] = useState(false);
 
   const [svcForm, setSvcForm] = useState({
     clientId: "",
@@ -77,19 +87,34 @@ export default function ServicesPage() {
     load();
   }, [load]);
 
+  const pickFromCatalog = (id: string) => {
+    setCatalogId(id);
+    const item = findCatalogItem(id);
+    if (!item) return;
+    const useDiscount = item.kind === "إضافية" && applyAddonDiscount;
+    const price = useDiscount ? priceAfterAddonDiscount(item.price) : item.price;
+    setSvcForm((p) => ({
+      ...p,
+      title: item.name,
+      amount: String(price),
+      notes:
+        item.kind === "إضافية"
+          ? useDiscount
+            ? `خدمة إضافية — خصم ${ADDON_DISCOUNT_PERCENT}٪ مع خدمة رئيسية (الأصل ${item.price}${item.unit ? " " + item.unit : ""})`
+            : `خدمة إضافية — السعر الكامل${item.unit ? " · " + item.unit : ""}`
+          : p.notes,
+    }));
+  };
+
   const openCreate = () => {
+    if (tab === "catalog") {
+      setTab("services");
+    }
     setEditId(null);
     setError("");
-    if (tab === "services") {
-      setSvcForm({
-        clientId: "",
-        title: "",
-        amount: "",
-        deliveryDate: "",
-        status: "جاري",
-        notes: "",
-      });
-    } else {
+    setCatalogId("");
+    setApplyAddonDiscount(false);
+    if (tab === "contracts") {
       setCtForm({
         clientId: "",
         title: "",
@@ -99,13 +124,48 @@ export default function ServicesPage() {
         status: "جاري",
         notes: "",
       });
+    } else {
+      setSvcForm({
+        clientId: "",
+        title: "",
+        amount: "",
+        deliveryDate: "",
+        status: "جاري",
+        notes: "",
+      });
     }
+    setModalOpen(true);
+  };
+
+  const openCreateFromCatalog = (item: CatalogItem) => {
+    setTab("services");
+    setEditId(null);
+    setError("");
+    setCatalogId(item.id);
+    setApplyAddonDiscount(item.kind === "إضافية");
+    const price =
+      item.kind === "إضافية"
+        ? priceAfterAddonDiscount(item.price)
+        : item.price;
+    setSvcForm({
+      clientId: "",
+      title: item.name,
+      amount: String(item.kind === "إضافية" ? price : item.price),
+      deliveryDate: "",
+      status: "جاري",
+      notes:
+        item.kind === "إضافية"
+          ? `خدمة إضافية — خصم ${ADDON_DISCOUNT_PERCENT}٪ مع خدمة رئيسية (الأصل ${item.price}${item.unit ? " " + item.unit : ""})`
+          : "",
+    });
     setModalOpen(true);
   };
 
   const openEditService = (s: Service) => {
     setTab("services");
     setEditId(s.id);
+    setCatalogId("");
+    setApplyAddonDiscount(false);
     setSvcForm({
       clientId: String(s.clientId),
       title: s.title,
@@ -138,23 +198,7 @@ export default function ServicesPage() {
     setSaving(true);
     setError("");
     try {
-      if (tab === "services") {
-        if (!svcForm.clientId || !svcForm.title.trim()) {
-          setError("العميل وعنوان الخدمة مطلوبان");
-          setSaving(false);
-          return;
-        }
-        const payload = {
-          clientId: Number(svcForm.clientId),
-          title: svcForm.title.trim(),
-          amount: svcForm.amount ? Number(svcForm.amount) : null,
-          deliveryDate: svcForm.deliveryDate || null,
-          status: svcForm.status,
-          notes: svcForm.notes || null,
-        };
-        if (editId) updateService(editId, payload);
-        else createService(payload);
-      } else {
+      if (tab === "contracts") {
         if (!ctForm.clientId || !ctForm.title.trim()) {
           setError("العميل وعنوان العقد مطلوبان");
           setSaving(false);
@@ -171,6 +215,22 @@ export default function ServicesPage() {
         };
         if (editId) updateContract(editId, payload);
         else createContract(payload);
+      } else {
+        if (!svcForm.clientId || !svcForm.title.trim()) {
+          setError("العميل وعنوان الخدمة مطلوبان");
+          setSaving(false);
+          return;
+        }
+        const payload = {
+          clientId: Number(svcForm.clientId),
+          title: svcForm.title.trim(),
+          amount: svcForm.amount ? Number(svcForm.amount) : null,
+          deliveryDate: svcForm.deliveryDate || null,
+          status: svcForm.status,
+          notes: svcForm.notes || null,
+        };
+        if (editId) updateService(editId, payload);
+        else createService(payload);
       }
       setModalOpen(false);
       load();
@@ -196,89 +256,226 @@ export default function ServicesPage() {
       c.code.includes(search)
   );
 
+  const sections = getCatalogSections();
+
   return (
     <>
       <PageHeader
         title="الخدمات والعقود"
-        subtitle={`${services.length} خدمة · ${contracts.length} عقد`}
-        action={<Button onClick={openCreate}>سجل جديد</Button>}
+        subtitle={`${services.length} خدمة · ${contracts.length} عقد · دليل تسعير`}
+        action={
+          tab !== "catalog" ? (
+            <Button onClick={openCreate}>سجل جديد</Button>
+          ) : undefined
+        }
       />
 
       <div className="p-8">
         <div className="flex flex-wrap items-center gap-3 mb-5">
           <div className="flex rounded-xl border border-[#dfe5dc] bg-[#fafbf7] p-1">
-            <button
-              type="button"
-              onClick={() => setTab("services")}
-              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition ${
-                tab === "services"
-                  ? "bg-[#194c3c] text-[#fafbf7]"
-                  : "text-[#667068]"
-              }`}
-            >
-              الخدمات
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("contracts")}
-              className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition ${
-                tab === "contracts"
-                  ? "bg-[#194c3c] text-[#fafbf7]"
-                  : "text-[#667068]"
-              }`}
-            >
-              العقود
-            </button>
+            {(
+              [
+                ["services", "الخدمات"],
+                ["contracts", "العقود"],
+                ["catalog", "دليل الأسعار"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition ${
+                  tab === key
+                    ? "bg-[#194c3c] text-[#fafbf7]"
+                    : "text-[#667068]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="بحث..."
-            className="flex-1 min-w-[200px] px-4 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm"
-          />
+          {tab !== "catalog" && (
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="بحث..."
+              className="flex-1 min-w-[200px] px-4 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm"
+            />
+          )}
         </div>
 
-        <div className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] overflow-hidden">
-          {loading ? (
-            <div className="p-8 text-center text-[#667068]">جارٍ التحميل...</div>
-          ) : tab === "services" ? (
-            filteredServices.length === 0 ? (
-              <div className="p-12 text-center text-[#667068]">لا توجد خدمات</div>
+        {/* —— دليل الأسعار —— */}
+        {tab === "catalog" && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-[#dfe5dc] bg-[#eef2e9]/80 p-4 text-sm text-[#35403a]">
+              <p className="font-semibold text-[#194c3c] mb-1">قاعدة الخصم</p>
+              <p>
+                عند حصول العميل على <strong>خدمة رئيسية</strong> يتاح خصم{" "}
+                <strong>{ADDON_DISCOUNT_PERCENT}٪</strong> على{" "}
+                <strong>الخدمة الإضافية</strong>.
+              </p>
+              <p className="text-xs text-[#667068] mt-2">
+                بنود مؤجّلة للنقاش لاحقاً: استضافة/نطاق مع الموقع، وتوثيق وتصوير
+                ومحركات بحث مع الملف، وفيديو ومتابعة 14 يوماً مع الإعلان.
+              </p>
+            </div>
+
+            {sections.map((section) => {
+              const items = SERVICE_CATALOG.filter((i) => i.section === section);
+              return (
+                <div
+                  key={section}
+                  className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] overflow-hidden"
+                >
+                  <div className="px-5 py-3 border-b border-[#dfe5dc] bg-[#eef2e9]">
+                    <h3 className="font-bold text-[#202e28]">{section}</h3>
+                  </div>
+                  <div className="divide-y divide-[#dfe5dc]">
+                    {items.map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                      >
+                        <div>
+                          <div className="font-medium text-[#202e28]">{item.name}</div>
+                          <div className="flex flex-wrap items-center gap-2 mt-1">
+                            <span
+                              className={`text-[11px] px-2 py-0.5 rounded-full border ${
+                                item.kind === "رئيسية"
+                                  ? "bg-[#eef2e9] text-[#194c3c] border-[#194c3c]/20"
+                                  : "bg-amber-50 text-amber-800 border-amber-200"
+                              }`}
+                            >
+                              {item.kind}
+                            </span>
+                            {item.unit && (
+                              <span className="text-xs text-[#8a9688]">{item.unit}</span>
+                            )}
+                            {item.kind === "إضافية" && (
+                              <span className="text-xs text-[#667068]">
+                                بعد الخصم:{" "}
+                                {formatCurrency(priceAfterAddonDiscount(item.price))}{" "}
+                                ر.س
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="text-left">
+                            <div className="text-lg font-bold text-[#194c3c] tabular-nums">
+                              {formatCurrency(item.price)}
+                            </div>
+                            <div className="text-[11px] text-[#8a9688]">ريال</div>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => openCreateFromCatalog(item)}
+                          >
+                            تسجيل لعميل
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* —— الخدمات / العقود —— */}
+        {tab !== "catalog" && (
+          <div className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] overflow-hidden">
+            {loading ? (
+              <div className="p-8 text-center text-[#667068]">جارٍ التحميل...</div>
+            ) : tab === "services" ? (
+              filteredServices.length === 0 ? (
+                <div className="p-12 text-center text-[#667068]">لا توجد خدمات</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-[#eef2e9] text-[#667068] text-xs">
+                        <th className="px-4 py-3 text-right">الرمز</th>
+                        <th className="px-4 py-3 text-right">الخدمة</th>
+                        <th className="px-4 py-3 text-right">العميل</th>
+                        <th className="px-4 py-3 text-right">المبلغ</th>
+                        <th className="px-4 py-3 text-right">تاريخ المخرج</th>
+                        <th className="px-4 py-3 text-right">الحالة</th>
+                        <th className="px-4 py-3 text-right">إجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#dfe5dc]">
+                      {filteredServices.map((s) => (
+                        <tr key={s.id} className="hover:bg-[#eef2e9]/40">
+                          <td className="px-4 py-3 font-mono text-xs text-[#8a9688]">{s.code}</td>
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-[#202e28]">{s.title}</div>
+                            {s.notes && (
+                              <div className="text-xs text-[#8a9688] truncate max-w-[220px]">{s.notes}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-[#667068]">{s.clientName}</td>
+                          <td className="px-4 py-3">{formatCurrency(s.amount)}</td>
+                          <td className="px-4 py-3 text-[#667068]">{s.deliveryDate || "—"}</td>
+                          <td className="px-4 py-3"><Badge status={s.status} /></td>
+                          <td className="px-4 py-3">
+                            <div className="flex gap-1">
+                              <button onClick={() => openEditService(s)} className="w-8 h-8 rounded-lg text-[#667068] hover:bg-[#eef2e9]">✎</button>
+                              <button
+                                onClick={() => {
+                                  if (confirm("حذف الخدمة؟")) {
+                                    deleteService(s.id);
+                                    load();
+                                  }
+                                }}
+                                className="w-8 h-8 rounded-lg text-[#667068] hover:bg-red-50 hover:text-red-600"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )
+            ) : filteredContracts.length === 0 ? (
+              <div className="p-12 text-center text-[#667068]">لا توجد عقود بعد</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-[#eef2e9] text-[#667068] text-xs">
                       <th className="px-4 py-3 text-right">الرمز</th>
-                      <th className="px-4 py-3 text-right">الخدمة</th>
+                      <th className="px-4 py-3 text-right">العقد</th>
                       <th className="px-4 py-3 text-right">العميل</th>
-                      <th className="px-4 py-3 text-right">المبلغ</th>
-                      <th className="px-4 py-3 text-right">تاريخ المخرج</th>
+                      <th className="px-4 py-3 text-right">البداية</th>
+                      <th className="px-4 py-3 text-right">النهاية</th>
+                      <th className="px-4 py-3 text-right">القيمة</th>
                       <th className="px-4 py-3 text-right">الحالة</th>
                       <th className="px-4 py-3 text-right">إجراءات</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#dfe5dc]">
-                    {filteredServices.map((s) => (
-                      <tr key={s.id} className="hover:bg-[#eef2e9]/40">
-                        <td className="px-4 py-3 font-mono text-xs text-[#8a9688]">{s.code}</td>
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-[#202e28]">{s.title}</div>
-                          {s.notes && (
-                            <div className="text-xs text-[#8a9688] truncate max-w-[220px]">{s.notes}</div>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-[#667068]">{s.clientName}</td>
-                        <td className="px-4 py-3">{formatCurrency(s.amount)}</td>
-                        <td className="px-4 py-3 text-[#667068]">{s.deliveryDate || "—"}</td>
-                        <td className="px-4 py-3"><Badge status={s.status} /></td>
+                    {filteredContracts.map((c) => (
+                      <tr key={c.id} className="hover:bg-[#eef2e9]/40">
+                        <td className="px-4 py-3 font-mono text-xs text-[#8a9688]">{c.code}</td>
+                        <td className="px-4 py-3 font-medium">{c.title}</td>
+                        <td className="px-4 py-3 text-[#667068]">{c.clientName}</td>
+                        <td className="px-4 py-3">{c.startDate || "—"}</td>
+                        <td className="px-4 py-3">{c.endDate || "—"}</td>
+                        <td className="px-4 py-3">{formatCurrency(c.amount)}</td>
+                        <td className="px-4 py-3"><Badge status={c.status} /></td>
                         <td className="px-4 py-3">
                           <div className="flex gap-1">
-                            <button onClick={() => openEditService(s)} className="w-8 h-8 rounded-lg text-[#667068] hover:bg-[#eef2e9]">✎</button>
+                            <button onClick={() => openEditContract(c)} className="w-8 h-8 rounded-lg text-[#667068] hover:bg-[#eef2e9]">✎</button>
                             <button
                               onClick={() => {
-                                if (confirm("حذف الخدمة؟")) {
-                                  deleteService(s.id);
+                                if (confirm("حذف العقد؟")) {
+                                  deleteContract(c.id);
                                   load();
                                 }
                               }}
@@ -293,121 +490,29 @@ export default function ServicesPage() {
                   </tbody>
                 </table>
               </div>
-            )
-          ) : filteredContracts.length === 0 ? (
-            <div className="p-12 text-center text-[#667068]">لا توجد عقود بعد</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-[#eef2e9] text-[#667068] text-xs">
-                    <th className="px-4 py-3 text-right">الرمز</th>
-                    <th className="px-4 py-3 text-right">العقد</th>
-                    <th className="px-4 py-3 text-right">العميل</th>
-                    <th className="px-4 py-3 text-right">البداية</th>
-                    <th className="px-4 py-3 text-right">النهاية</th>
-                    <th className="px-4 py-3 text-right">القيمة</th>
-                    <th className="px-4 py-3 text-right">الحالة</th>
-                    <th className="px-4 py-3 text-right">إجراءات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#dfe5dc]">
-                  {filteredContracts.map((c) => (
-                    <tr key={c.id} className="hover:bg-[#eef2e9]/40">
-                      <td className="px-4 py-3 font-mono text-xs text-[#8a9688]">{c.code}</td>
-                      <td className="px-4 py-3 font-medium">{c.title}</td>
-                      <td className="px-4 py-3 text-[#667068]">{c.clientName}</td>
-                      <td className="px-4 py-3">{c.startDate || "—"}</td>
-                      <td className="px-4 py-3">{c.endDate || "—"}</td>
-                      <td className="px-4 py-3">{formatCurrency(c.amount)}</td>
-                      <td className="px-4 py-3"><Badge status={c.status} /></td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-1">
-                          <button onClick={() => openEditContract(c)} className="w-8 h-8 rounded-lg text-[#667068] hover:bg-[#eef2e9]">✎</button>
-                          <button
-                            onClick={() => {
-                              if (confirm("حذف العقد؟")) {
-                                deleteContract(c.id);
-                                load();
-                              }
-                            }}
-                            className="w-8 h-8 rounded-lg text-[#667068] hover:bg-red-50 hover:text-red-600"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={
-          tab === "services"
+          tab === "contracts"
             ? editId
-              ? "تعديل خدمة"
-              : "خدمة جديدة"
-            : editId
               ? "تعديل عقد"
               : "عقد جديد"
+            : editId
+              ? "تعديل خدمة"
+              : "خدمة جديدة"
         }
         maxWidth="max-w-2xl"
       >
         <div className="space-y-4">
           {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>}
 
-          {tab === "services" ? (
-            <>
-              <SelectFieldKV
-                label="العميل"
-                value={svcForm.clientId}
-                onChange={(v) => setSvcForm((p) => ({ ...p, clientId: v }))}
-                options={clients.map((c) => ({ value: String(c.id), label: c.name }))}
-                required
-                placeholder="اختر العميل..."
-              />
-              <TextField
-                label="عنوان الخدمة"
-                value={svcForm.title}
-                onChange={(v) => setSvcForm((p) => ({ ...p, title: v }))}
-                required
-                placeholder="ملف تجاري على جوجل"
-              />
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <TextField
-                  label="المبلغ"
-                  value={svcForm.amount}
-                  onChange={(v) => setSvcForm((p) => ({ ...p, amount: v }))}
-                  type="number"
-                />
-                <TextField
-                  label="تاريخ المخرج"
-                  value={svcForm.deliveryDate}
-                  onChange={(v) => setSvcForm((p) => ({ ...p, deliveryDate: v }))}
-                  type="date"
-                />
-                <SelectField
-                  label="الحالة"
-                  value={svcForm.status}
-                  onChange={(v) => setSvcForm((p) => ({ ...p, status: v }))}
-                  options={SERVICE_STATUS}
-                />
-              </div>
-              <TextArea
-                label="ملاحظات"
-                value={svcForm.notes}
-                onChange={(v) => setSvcForm((p) => ({ ...p, notes: v }))}
-                placeholder="تغيّر الاتفاق، تفاصيل التسليم..."
-              />
-            </>
-          ) : (
+          {tab === "contracts" ? (
             <>
               <SelectFieldKV
                 label="العميل"
@@ -424,37 +529,83 @@ export default function ServicesPage() {
                 required
               />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <TextField
-                  label="تاريخ البداية"
-                  value={ctForm.startDate}
-                  onChange={(v) => setCtForm((p) => ({ ...p, startDate: v }))}
-                  type="date"
-                />
-                <TextField
-                  label="تاريخ النهاية"
-                  value={ctForm.endDate}
-                  onChange={(v) => setCtForm((p) => ({ ...p, endDate: v }))}
-                  type="date"
-                />
+                <TextField label="تاريخ البداية" value={ctForm.startDate} onChange={(v) => setCtForm((p) => ({ ...p, startDate: v }))} type="date" />
+                <TextField label="تاريخ النهاية" value={ctForm.endDate} onChange={(v) => setCtForm((p) => ({ ...p, endDate: v }))} type="date" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <TextField
-                  label="القيمة"
-                  value={ctForm.amount}
-                  onChange={(v) => setCtForm((p) => ({ ...p, amount: v }))}
-                  type="number"
-                />
-                <SelectField
-                  label="الحالة"
-                  value={ctForm.status}
-                  onChange={(v) => setCtForm((p) => ({ ...p, status: v }))}
-                  options={CONTRACT_STATUS}
-                />
+                <TextField label="القيمة" value={ctForm.amount} onChange={(v) => setCtForm((p) => ({ ...p, amount: v }))} type="number" />
+                <SelectField label="الحالة" value={ctForm.status} onChange={(v) => setCtForm((p) => ({ ...p, status: v }))} options={CONTRACT_STATUS} />
+              </div>
+              <TextArea label="ملاحظات" value={ctForm.notes} onChange={(v) => setCtForm((p) => ({ ...p, notes: v }))} />
+            </>
+          ) : (
+            <>
+              <SelectFieldKV
+                label="العميل"
+                value={svcForm.clientId}
+                onChange={(v) => setSvcForm((p) => ({ ...p, clientId: v }))}
+                options={clients.map((c) => ({ value: String(c.id), label: c.name }))}
+                required
+                placeholder="اختر العميل..."
+              />
+
+              {!editId && (
+                <div className="space-y-2">
+                  <SelectFieldKV
+                    label="من دليل الأسعار (اختياري)"
+                    value={catalogId}
+                    onChange={pickFromCatalog}
+                    options={SERVICE_CATALOG.map((i) => ({
+                      value: i.id,
+                      label: `${i.section} — ${i.name} (${i.price})`,
+                    }))}
+                    placeholder="— اختيار يدوي —"
+                  />
+                  {catalogId && findCatalogItem(catalogId)?.kind === "إضافية" && (
+                    <label className="flex items-center gap-2 text-sm text-[#35403a]">
+                      <input
+                        type="checkbox"
+                        checked={applyAddonDiscount}
+                        onChange={(e) => {
+                          const on = e.target.checked;
+                          setApplyAddonDiscount(on);
+                          const item = findCatalogItem(catalogId);
+                          if (!item) return;
+                          const price = on
+                            ? priceAfterAddonDiscount(item.price)
+                            : item.price;
+                          setSvcForm((p) => ({
+                            ...p,
+                            amount: String(price),
+                            notes: on
+                              ? `خدمة إضافية — خصم ${ADDON_DISCOUNT_PERCENT}٪ مع خدمة رئيسية (الأصل ${item.price}${item.unit ? " " + item.unit : ""})`
+                              : `خدمة إضافية — السعر الكامل${item.unit ? " · " + item.unit : ""}`,
+                          }));
+                        }}
+                      />
+                      تطبيق خصم {ADDON_DISCOUNT_PERCENT}٪ (مع خدمة رئيسية)
+                    </label>
+                  )}
+                </div>
+              )}
+
+              <TextField
+                label="عنوان الخدمة"
+                value={svcForm.title}
+                onChange={(v) => setSvcForm((p) => ({ ...p, title: v }))}
+                required
+                placeholder="ملف تجاري — إنشاء"
+              />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <TextField label="المبلغ" value={svcForm.amount} onChange={(v) => setSvcForm((p) => ({ ...p, amount: v }))} type="number" />
+                <TextField label="تاريخ المخرج" value={svcForm.deliveryDate} onChange={(v) => setSvcForm((p) => ({ ...p, deliveryDate: v }))} type="date" />
+                <SelectField label="الحالة" value={svcForm.status} onChange={(v) => setSvcForm((p) => ({ ...p, status: v }))} options={SERVICE_STATUS} />
               </div>
               <TextArea
                 label="ملاحظات"
-                value={ctForm.notes}
-                onChange={(v) => setCtForm((p) => ({ ...p, notes: v }))}
+                value={svcForm.notes}
+                onChange={(v) => setSvcForm((p) => ({ ...p, notes: v }))}
+                placeholder="تغيّر الاتفاق، خصم، تفاصيل التسليم..."
               />
             </>
           )}
