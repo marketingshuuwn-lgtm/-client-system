@@ -1,7 +1,7 @@
 /**
  * دليل الخدمات والتسعير — وكالة نقرة
- * خدمة رئيسية / خدمة إضافية
- * عند أخذ خدمة رئيسية: خصم 15٪ على الخدمة الإضافية
+ * استراتيجية المرحلة (حتى أبريل 2027): حجم صفقات مع محلات ومشاريع صغيرة
+ * خدمة رئيسية / خدمة إضافية — خصم 15٪ على الإضافية مع رئيسية
  */
 
 export type ServiceKind = "رئيسية" | "إضافية";
@@ -30,8 +30,9 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     id: "web-profile",
     section: "الموقع",
     name: "موقع تعريفي",
-    price: 1200,
+    price: 1400,
     kind: "رئيسية",
+    note: "نطاق مكتوب عند البيع: عدد الصفحات، جولات التعديل، مدة التسليم، وما خارج السعر",
   },
   {
     id: "web-landing",
@@ -39,6 +40,7 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     name: "موقع هبوط",
     price: 600,
     kind: "رئيسية",
+    note: "نطاق مكتوب عند البيع: صفحة واحدة، جولات التعديل، مدة التسليم، وما خارج السعر",
   },
 
   // —— الملف التجاري ——
@@ -46,7 +48,7 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     id: "gbp-create",
     section: "الملف التجاري",
     name: "ملف تجاري — إنشاء",
-    price: 650,
+    price: 400,
     kind: "رئيسية",
   },
   {
@@ -93,7 +95,7 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     id: "addon-domain",
     section: "خدمات إضافية",
     name: "نطاق",
-    price: 250,
+    price: 150,
     kind: "إضافية",
     unit: "سنوياً",
   },
@@ -122,7 +124,7 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     id: "addon-video",
     section: "خدمات إضافية",
     name: "فيديو إعلاني",
-    price: 650,
+    price: 800,
     kind: "إضافية",
   },
   {
