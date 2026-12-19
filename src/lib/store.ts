@@ -1,18 +1,25 @@
 /**
- * Client-side data store using localStorage.
- * Works on Vercel without any server database.
+ * مخزن محلي (localStorage) — نظام إدارة عملاء وكالة نقرة
+ * العميل = الجهة، وتحته جهات التواصل
  */
+
+export type Contact = {
+  id: number;
+  name: string;
+  role: string;
+  phone: string;
+};
 
 export type Client = {
   id: number;
   code: string;
   name: string;
-  organization: string | null;
-  phone: string | null;
-  email: string | null;
+  previousName: string | null;
   firstContactDate: string | null;
   status: string;
+  referredById: number | null;
   notes: string | null;
+  contacts: Contact[];
   createdAt: string;
   updatedAt: string;
 };
@@ -22,16 +29,25 @@ export type Service = {
   code: string;
   clientId: number;
   clientName: string;
-  recordType: string;
+  title: string;
+  amount: number | null;
+  deliveryDate: string | null;
+  status: string;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Contract = {
+  id: number;
+  code: string;
+  clientId: number;
+  clientName: string;
   title: string;
   startDate: string | null;
   endDate: string | null;
-  durationMonths: number | null;
-  totalValue: number | null;
-  paymentMethod: string;
-  expectedPayments: number | null;
+  amount: number | null;
   status: string;
-  description: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -41,13 +57,11 @@ export type Payment = {
   id: number;
   code: string;
   clientId: number;
-  serviceId: number;
   clientName: string;
-  amountDue: number;
-  amountPaid: number;
-  dueDate: string | null;
-  actualPaymentDate: string | null;
-  paymentMethod: string;
+  serviceId: number | null;
+  contractId: number | null;
+  amount: number;
+  paymentDate: string | null;
   status: string;
   notes: string | null;
   createdAt: string;
@@ -55,71 +69,97 @@ export type Payment = {
 };
 
 type StoreData = {
+  version: number;
   clients: Client[];
   services: Service[];
+  contracts: Contract[];
   payments: Payment[];
-  nextIds: { client: number; service: number; payment: number };
+  nextIds: {
+    client: number;
+    contact: number;
+    service: number;
+    contract: number;
+    payment: number;
+  };
 };
 
-const STORAGE_KEY = "naqrah-client-system-v1";
+const STORAGE_KEY = "naqrah-client-system-v2";
+const STORE_VERSION = 2;
 
 function now() {
   return new Date().toISOString();
 }
 
+function pad(n: number) {
+  return String(n).padStart(4, "0");
+}
+
+/** بيانات حقيقية من السجل الورقي — بدون بيانات تجريبية */
 function defaultSeed(): StoreData {
   const ts = now();
   return {
+    version: STORE_VERSION,
     clients: [
       {
         id: 1,
         code: "C-0001",
-        name: "محمد العتيبي",
-        organization: "شركة التقنية المتقدمة",
-        phone: "0551234567",
-        email: "m.alotaibi@tech.sa",
-        firstContactDate: "2024-09-15",
+        name: "نوف الرويلي محل 4",
+        previousName: "بصمة إيما",
+        firstContactDate: "2026-09-28",
         status: "نشط",
-        notes: "عميل مميز، تعاون مستمر",
+        referredById: null,
+        notes:
+          "تغيّر الاسم التجاري من بصمة إيما. خصم إحالة سوق لي — إجمالي المتفق بعد الخصم 500 بدل 850 (ملف 250 + موقع 600).",
+        contacts: [
+          { id: 1, name: "مصطفى", role: "جهة التواصل", phone: "" },
+        ],
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 2,
         code: "C-0002",
-        name: "نورة السالم",
-        organization: "مؤسسة الريادة للأعمال",
-        phone: "0509876543",
-        email: "noura@riyada.sa",
-        firstContactDate: "2025-01-20",
+        name: "مؤسسة سلطان العتيبي الزراعية",
+        previousName: null,
+        firstContactDate: "2026-09-26",
         status: "نشط",
-        notes: "تستخدم نظام التحصيل الشهري",
+        referredById: 1,
+        notes: "من طرف مصطفى. خصم إحالة — الإجمالي بعد الخصم 500. جلب عميلاً إضافياً (ناصر).",
+        contacts: [
+          { id: 2, name: "عبدالرزاق", role: "جهة التواصل", phone: "" },
+        ],
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 3,
         code: "C-0003",
-        name: "خالد الدوسري",
-        organization: "مكتب الدوسري للاستشارات",
-        phone: "0533456789",
-        email: "khalid@dossari.sa",
-        firstContactDate: "2025-06-10",
-        status: "محتمل",
-        notes: "بانتظار الموافقة على العرض",
+        name: "مؤسسة سلطانة الزراعية",
+        previousName: null,
+        firstContactDate: "2026-10-06",
+        status: "نشط",
+        referredById: 2,
+        notes: "من طرف عبدالرزاق. بدأت كفحص/إصلاح ملف ثم صارت ملف تجاري جديد — الإجمالي 250.",
+        contacts: [
+          { id: 3, name: "ناصر", role: "جهة التواصل", phone: "" },
+        ],
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 4,
         code: "C-0004",
-        name: "سارة القحطاني",
-        organization: "شركة الإبداع الرقمي",
-        phone: "0544567890",
-        email: "sara@ibdaa.sa",
-        firstContactDate: "2024-12-01",
-        status: "متوقف",
-        notes: "توقفت التعاونات مؤقتاً",
+        name: "سكون كافية",
+        previousName: null,
+        firstContactDate: "2026-12-07",
+        status: "نشط",
+        referredById: null,
+        notes:
+          "من طرف عمار (يُسجَّل لاحقاً). تواصل 7/12 + مكالمة عرض 20 د. اجتماع 9/12 ساعتين. تواصل مع رشا 10/12. عرض خطة 16/12. جاري العمل.",
+        contacts: [
+          { id: 4, name: "أمير", role: "مدير العلامة", phone: "" },
+          { id: 5, name: "رشا", role: "المالك", phone: "" },
+        ],
         createdAt: ts,
         updatedAt: ts,
       },
@@ -129,18 +169,12 @@ function defaultSeed(): StoreData {
         id: 1,
         code: "SC-0001",
         clientId: 1,
-        clientName: "محمد العتيبي",
-        recordType: "عقد / اشتراك",
-        title: "صيانة سنوية للأنظمة",
-        startDate: "2025-01-01",
-        endDate: "2025-12-31",
-        durationMonths: 12,
-        totalValue: 60000,
-        paymentMethod: "ربع سنوي",
-        expectedPayments: 4,
-        status: "جاري",
-        description: "عقد صيانة شامل للأنظمة التقنية",
-        notes: null,
+        clientName: "نوف الرويلي محل 4",
+        title: "ملف تجاري على جوجل",
+        amount: 250,
+        deliveryDate: "2026-10-06",
+        status: "مكتمل",
+        notes: "ضمن اتفاق إجمالي بعد الخصم 500 مع الموقع",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -148,18 +182,12 @@ function defaultSeed(): StoreData {
         id: 2,
         code: "SC-0002",
         clientId: 1,
-        clientName: "محمد العتيبي",
-        recordType: "خدمة لمرة واحدة",
-        title: "استشارة تحويل رقمي",
-        startDate: "2025-03-15",
-        endDate: "2025-04-15",
-        durationMonths: 1,
-        totalValue: 15000,
-        paymentMethod: "مرة واحدة",
-        expectedPayments: 1,
+        clientName: "نوف الرويلي محل 4",
+        title: "موقع إلكتروني",
+        amount: 600,
+        deliveryDate: "2026-10-05",
         status: "مكتمل",
-        description: "دراسة وخطة تحول رقمي",
-        notes: null,
+        notes: "ضمن اتفاق إجمالي بعد الخصم 500 مع الملف",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -167,140 +195,143 @@ function defaultSeed(): StoreData {
         id: 3,
         code: "SC-0003",
         clientId: 2,
-        clientName: "نورة السالم",
-        recordType: "عقد / اشتراك",
-        title: "اشتراك شهري في المنصة",
-        startDate: "2025-02-01",
-        endDate: null,
-        durationMonths: 24,
-        totalValue: 48000,
-        paymentMethod: "شهري",
-        expectedPayments: 24,
-        status: "جاري",
-        description: "اشتراك شهري في منصة إدارة الأعمال",
-        notes: null,
+        clientName: "مؤسسة سلطان العتيبي الزراعية",
+        title: "ملف تجاري على جوجل",
+        amount: 250,
+        deliveryDate: "2026-10-05",
+        status: "مكتمل",
+        notes: "ضمن اتفاق بعد الخصم 500 مع الموقع",
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 4,
         code: "SC-0004",
+        clientId: 2,
+        clientName: "مؤسسة سلطان العتيبي الزراعية",
+        title: "موقع إلكتروني",
+        amount: 250,
+        deliveryDate: "2026-10-04",
+        status: "مكتمل",
+        notes: "ضمن اتفاق بعد الخصم 500 مع الملف",
+        createdAt: ts,
+        updatedAt: ts,
+      },
+      {
+        id: 5,
+        code: "SC-0005",
         clientId: 3,
-        clientName: "خالد الدوسري",
-        recordType: "خدمة لمرة واحدة",
-        title: "إعداد دراسة جدوى",
-        startDate: "2025-10-01",
-        endDate: "2025-11-30",
-        durationMonths: 2,
-        totalValue: 25000,
-        paymentMethod: "حسب الإنجاز",
-        expectedPayments: 2,
+        clientName: "مؤسسة سلطانة الزراعية",
+        title: "ملف تجاري جديد",
+        amount: 250,
+        deliveryDate: null,
         status: "جاري",
-        description: "دراسة جدوى لمشروع جديد",
-        notes: null,
+        notes: "كانت فحص/إصلاح ملف (100–150) ثم اتُفق على ملف تجاري جديد — 250",
+        createdAt: ts,
+        updatedAt: ts,
+      },
+      {
+        id: 6,
+        code: "SC-0006",
+        clientId: 4,
+        clientName: "سكون كافية",
+        title: "إعلانات / ملف تجاري",
+        amount: null,
+        deliveryDate: null,
+        status: "جاري",
+        notes: "عربون 170 — جاري العمل بعد عرض الخطة 16/12",
         createdAt: ts,
         updatedAt: ts,
       },
     ],
+    contracts: [],
     payments: [
       {
         id: 1,
         code: "P-0001",
         clientId: 1,
-        serviceId: 1,
-        clientName: "محمد العتيبي",
-        amountDue: 15000,
-        amountPaid: 15000,
-        dueDate: "2025-03-31",
-        actualPaymentDate: "2025-03-30",
-        paymentMethod: "تحويل بنكي",
-        status: "مدفوع كامل",
-        notes: null,
+        clientName: "نوف الرويلي محل 4",
+        serviceId: null,
+        contractId: null,
+        amount: 500,
+        paymentDate: "2026-10-08",
+        status: "مسددة",
+        notes: "الإجمالي بعد خصم الإحالة",
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 2,
         code: "P-0002",
-        clientId: 1,
-        serviceId: 1,
-        clientName: "محمد العتيبي",
-        amountDue: 15000,
-        amountPaid: 7500,
-        dueDate: "2025-06-30",
-        actualPaymentDate: "2025-07-05",
-        paymentMethod: "تحويل بنكي",
-        status: "جزئي",
-        notes: "تم دفع نصف المبلغ فقط",
+        clientId: 2,
+        clientName: "مؤسسة سلطان العتيبي الزراعية",
+        serviceId: null,
+        contractId: null,
+        amount: 250,
+        paymentDate: "2026-09-30",
+        status: "مسددة",
+        notes: "عربون",
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 3,
         code: "P-0003",
-        clientId: 1,
-        serviceId: 1,
-        clientName: "محمد العتيبي",
-        amountDue: 15000,
-        amountPaid: 0,
-        dueDate: "2025-09-30",
-        actualPaymentDate: null,
-        paymentMethod: "تحويل بنكي",
-        status: "متأخر",
-        notes: "متأخر عن موعد الاستحقاق",
+        clientId: 2,
+        clientName: "مؤسسة سلطان العتيبي الزراعية",
+        serviceId: null,
+        contractId: null,
+        amount: 250,
+        paymentDate: "2026-10-08",
+        status: "مسددة",
+        notes: "دفعة متممة",
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 4,
         code: "P-0004",
-        clientId: 2,
-        serviceId: 3,
-        clientName: "نورة السالم",
-        amountDue: 2000,
-        amountPaid: 2000,
-        dueDate: "2025-11-01",
-        actualPaymentDate: "2025-11-01",
-        paymentMethod: "تحويل بنكي",
-        status: "مدفوع كامل",
-        notes: null,
+        clientId: 3,
+        clientName: "مؤسسة سلطانة الزراعية",
+        serviceId: 5,
+        contractId: null,
+        amount: 150,
+        paymentDate: "2026-10-22",
+        status: "مسددة",
+        notes: "عربون",
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 5,
         code: "P-0005",
-        clientId: 2,
-        serviceId: 3,
-        clientName: "نورة السالم",
-        amountDue: 2000,
-        amountPaid: 0,
-        dueDate: "2026-01-01",
-        actualPaymentDate: null,
-        paymentMethod: "نقداً",
-        status: "قادم",
-        notes: null,
+        clientId: 3,
+        clientName: "مؤسسة سلطانة الزراعية",
+        serviceId: 5,
+        contractId: null,
+        amount: 100,
+        paymentDate: null,
+        status: "مطلوبة",
+        notes: "باقي المتفق (250) — دفعة بدون توثيق إيصال بعد",
         createdAt: ts,
         updatedAt: ts,
       },
       {
         id: 6,
         code: "P-0006",
-        clientId: 3,
-        serviceId: 4,
-        clientName: "خالد الدوسري",
-        amountDue: 12500,
-        amountPaid: 12500,
-        dueDate: "2025-10-15",
-        actualPaymentDate: "2025-10-14",
-        paymentMethod: "شيك",
-        status: "مدفوع كامل",
-        notes: null,
+        clientId: 4,
+        clientName: "سكون كافية",
+        serviceId: 6,
+        contractId: null,
+        amount: 170,
+        paymentDate: "2026-12-17",
+        status: "مسددة",
+        notes: "عربون",
         createdAt: ts,
         updatedAt: ts,
       },
     ],
-    nextIds: { client: 5, service: 5, payment: 7 },
+    nextIds: { client: 5, contact: 6, service: 7, contract: 1, payment: 7 },
   };
 }
 
@@ -313,7 +344,13 @@ function load(): StoreData {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
       return seed;
     }
-    return JSON.parse(raw) as StoreData;
+    const data = JSON.parse(raw) as StoreData;
+    if (!data.version || data.version < STORE_VERSION) {
+      const seed = defaultSeed();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+    return data;
   } catch {
     return defaultSeed();
   }
@@ -321,14 +358,13 @@ function load(): StoreData {
 
 function save(data: StoreData) {
   if (typeof window === "undefined") return;
+  data.version = STORE_VERSION;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
-function pad(n: number) {
-  return String(n).padStart(4, "0");
+export function getReferralCount(clientId: number): number {
+  return load().clients.filter((c) => c.referredById === clientId).length;
 }
-
-// ─── Clients ───────────────────────────────────────────
 
 export function getClients(): Client[] {
   return load().clients.slice().sort((a, b) => b.id - a.id);
@@ -339,10 +375,15 @@ export function createClient(
 ): Client {
   const data = load();
   const id = data.nextIds.client++;
+  const contacts = (input.contacts || []).map((c) => ({
+    ...c,
+    id: c.id && c.id > 0 ? c.id : data.nextIds.contact++,
+  }));
   const client: Client = {
     ...input,
     id,
     code: `C-${pad(id)}`,
+    contacts,
     createdAt: now(),
     updatedAt: now(),
   };
@@ -358,15 +399,22 @@ export function updateClient(
   const data = load();
   const idx = data.clients.findIndex((c) => c.id === id);
   if (idx === -1) return null;
-  const updated = {
+  let contacts = input.contacts ?? data.clients[idx].contacts;
+  contacts = contacts.map((c) =>
+    c.id && c.id > 0 ? c : { ...c, id: data.nextIds.contact++ }
+  );
+  const updated: Client = {
     ...data.clients[idx],
     ...input,
+    contacts,
     updatedAt: now(),
   };
   data.clients[idx] = updated;
-  // sync denormalized names
   data.services.forEach((s) => {
     if (s.clientId === id) s.clientName = updated.name;
+  });
+  data.contracts.forEach((c) => {
+    if (c.clientId === id) c.clientName = updated.name;
   });
   data.payments.forEach((p) => {
     if (p.clientId === id) p.clientName = updated.name;
@@ -378,13 +426,15 @@ export function updateClient(
 export function deleteClient(id: number): boolean {
   const data = load();
   data.clients = data.clients.filter((c) => c.id !== id);
+  data.clients.forEach((c) => {
+    if (c.referredById === id) c.referredById = null;
+  });
   data.services = data.services.filter((s) => s.clientId !== id);
+  data.contracts = data.contracts.filter((c) => c.clientId !== id);
   data.payments = data.payments.filter((p) => p.clientId !== id);
   save(data);
   return true;
 }
-
-// ─── Services ──────────────────────────────────────────
 
 export function getServices(): Service[] {
   return load().services.slice().sort((a, b) => b.id - a.id);
@@ -425,26 +475,84 @@ export function updateService(
     if (!client) return null;
     clientName = client.name;
   }
-  const updated = {
+  data.services[idx] = {
     ...data.services[idx],
     ...input,
     clientName,
     updatedAt: now(),
   };
-  data.services[idx] = updated;
   save(data);
-  return updated;
+  return data.services[idx];
 }
 
 export function deleteService(id: number): boolean {
   const data = load();
   data.services = data.services.filter((s) => s.id !== id);
-  data.payments = data.payments.filter((p) => p.serviceId !== id);
+  data.payments.forEach((p) => {
+    if (p.serviceId === id) p.serviceId = null;
+  });
   save(data);
   return true;
 }
 
-// ─── Payments ──────────────────────────────────────────
+export function getContracts(): Contract[] {
+  return load().contracts.slice().sort((a, b) => b.id - a.id);
+}
+
+export function createContract(
+  input: Omit<Contract, "id" | "code" | "createdAt" | "updatedAt" | "clientName"> & {
+    clientId: number;
+  }
+): Contract | null {
+  const data = load();
+  const client = data.clients.find((c) => c.id === input.clientId);
+  if (!client) return null;
+  const id = data.nextIds.contract++;
+  const contract: Contract = {
+    ...input,
+    id,
+    code: `CT-${pad(id)}`,
+    clientName: client.name,
+    createdAt: now(),
+    updatedAt: now(),
+  };
+  data.contracts.push(contract);
+  save(data);
+  return contract;
+}
+
+export function updateContract(
+  id: number,
+  input: Partial<Omit<Contract, "id" | "code" | "createdAt">> & { clientId?: number }
+): Contract | null {
+  const data = load();
+  const idx = data.contracts.findIndex((c) => c.id === id);
+  if (idx === -1) return null;
+  let clientName = data.contracts[idx].clientName;
+  if (input.clientId) {
+    const client = data.clients.find((c) => c.id === input.clientId);
+    if (!client) return null;
+    clientName = client.name;
+  }
+  data.contracts[idx] = {
+    ...data.contracts[idx],
+    ...input,
+    clientName,
+    updatedAt: now(),
+  };
+  save(data);
+  return data.contracts[idx];
+}
+
+export function deleteContract(id: number): boolean {
+  const data = load();
+  data.contracts = data.contracts.filter((c) => c.id !== id);
+  data.payments.forEach((p) => {
+    if (p.contractId === id) p.contractId = null;
+  });
+  save(data);
+  return true;
+}
 
 export function getPayments(): Payment[] {
   return load().payments.slice().sort((a, b) => b.id - a.id);
@@ -453,22 +561,18 @@ export function getPayments(): Payment[] {
 export function createPayment(
   input: Omit<Payment, "id" | "code" | "createdAt" | "updatedAt" | "clientName"> & {
     clientId: number;
-    serviceId: number;
   }
 ): Payment | null {
   const data = load();
   const client = data.clients.find((c) => c.id === input.clientId);
   if (!client) return null;
-  const service = data.services.find((s) => s.id === input.serviceId);
-  if (!service) return null;
   const id = data.nextIds.payment++;
   const payment: Payment = {
     ...input,
     id,
     code: `P-${pad(id)}`,
     clientName: client.name,
-    amountDue: input.amountDue ?? 0,
-    amountPaid: input.amountPaid ?? 0,
+    amount: input.amount ?? 0,
     createdAt: now(),
     updatedAt: now(),
   };
@@ -479,10 +583,7 @@ export function createPayment(
 
 export function updatePayment(
   id: number,
-  input: Partial<Omit<Payment, "id" | "code" | "createdAt">> & {
-    clientId?: number;
-    serviceId?: number;
-  }
+  input: Partial<Omit<Payment, "id" | "code" | "createdAt">> & { clientId?: number }
 ): Payment | null {
   const data = load();
   const idx = data.payments.findIndex((p) => p.id === id);
@@ -493,19 +594,14 @@ export function updatePayment(
     if (!client) return null;
     clientName = client.name;
   }
-  if (input.serviceId) {
-    const service = data.services.find((s) => s.id === input.serviceId);
-    if (!service) return null;
-  }
-  const updated = {
+  data.payments[idx] = {
     ...data.payments[idx],
     ...input,
     clientName,
     updatedAt: now(),
   };
-  data.payments[idx] = updated;
   save(data);
-  return updated;
+  return data.payments[idx];
 }
 
 export function deletePayment(id: number): boolean {
@@ -515,27 +611,32 @@ export function deletePayment(id: number): boolean {
   return true;
 }
 
-// ─── Dashboard ─────────────────────────────────────────
-
 export function getDashboardStats() {
   const data = load();
-  const totalDue = data.payments.reduce((s, p) => s + (p.amountDue || 0), 0);
-  const totalPaid = data.payments.reduce((s, p) => s + (p.amountPaid || 0), 0);
+  const paidStatuses = ["مسددة", "بدون إيصال"];
+  const totalPaid = data.payments
+    .filter((p) => paidStatuses.includes(p.status))
+    .reduce((s, p) => s + (p.amount || 0), 0);
+  const totalRequired = data.payments
+    .filter((p) => p.status === "مطلوبة")
+    .reduce((s, p) => s + (p.amount || 0), 0);
+  const totalWaiting = data.payments
+    .filter((p) => p.status === "منتظرة")
+    .reduce((s, p) => s + (p.amount || 0), 0);
   return {
     clients: data.clients.length,
     activeClients: data.clients.filter((c) => c.status === "نشط").length,
     services: data.services.length,
     ongoingServices: data.services.filter((s) => s.status === "جاري").length,
+    contracts: data.contracts.length,
     paymentsCount: data.payments.length,
-    totalDue,
     totalPaid,
-    totalRemaining: totalDue - totalPaid,
-    latePayments: data.payments.filter((p) => p.status === "متأخر").length,
-    upcomingPayments: data.payments.filter((p) => p.status === "قادم").length,
+    totalRequired,
+    totalWaiting,
+    requiredCount: data.payments.filter((p) => p.status === "مطلوبة").length,
   };
 }
 
-/** Reset store to seed data */
 export function resetStore() {
   const seed = defaultSeed();
   save(seed);
