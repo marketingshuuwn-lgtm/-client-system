@@ -3,26 +3,46 @@
 import { useEffect, useState, useCallback } from "react";
 import PageHeader from "@/components/PageHeader";
 import Modal from "@/components/Modal";
-import { TextField, SelectField, TextArea, Button, Badge } from "@/components/ui";
+import {
+  TextField,
+  SelectField,
+  SelectFieldKV,
+  TextArea,
+  Button,
+  Badge,
+  SouqLiBadge,
+} from "@/components/ui";
 import {
   getClients,
   createClient,
   updateClient,
   deleteClient,
+  getReferralCount,
   type Client,
+  type Contact,
 } from "@/lib/store";
 
 const STATUS_OPTIONS = ["نشط", "متوقف", "محتمل"];
 
-const emptyForm = {
-  name: "",
-  organization: "",
-  phone: "",
-  email: "",
-  firstContactDate: "",
-  status: "محتمل",
-  notes: "",
+type FormState = {
+  name: string;
+  previousName: string;
+  firstContactDate: string;
+  status: string;
+  referredById: string;
+  notes: string;
+  contacts: { name: string; role: string; phone: string }[];
 };
+
+const emptyForm = (): FormState => ({
+  name: "",
+  previousName: "",
+  firstContactDate: "",
+  status: "نشط",
+  referredById: "",
+  notes: "",
+  contacts: [{ name: "", role: "", phone: "" }],
+});
 
 export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -31,7 +51,7 @@ export default function ClientsPage() {
   const [statusFilter, setStatusFilter] = useState("الكل");
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -46,7 +66,7 @@ export default function ClientsPage() {
   }, [load]);
 
   const openCreate = () => {
-    setForm(emptyForm);
+    setForm(emptyForm());
     setEditId(null);
     setError("");
     setModalOpen(true);
@@ -55,46 +75,56 @@ export default function ClientsPage() {
   const openEdit = (c: Client) => {
     setForm({
       name: c.name,
-      organization: c.organization || "",
-      phone: c.phone || "",
-      email: c.email || "",
+      previousName: c.previousName || "",
       firstContactDate: c.firstContactDate || "",
       status: c.status,
+      referredById: c.referredById != null ? String(c.referredById) : "",
       notes: c.notes || "",
+      contacts:
+        c.contacts.length > 0
+          ? c.contacts.map((x) => ({
+              name: x.name,
+              role: x.role,
+              phone: x.phone,
+            }))
+          : [{ name: "", role: "", phone: "" }],
     });
     setEditId(c.id);
     setError("");
     setModalOpen(true);
   };
 
-  const save = async () => {
+  const save = () => {
     if (!form.name.trim()) {
-      setError("اسم العميل مطلوب");
+      setError("اسم العميل (الجهة) مطلوب");
       return;
     }
     setSaving(true);
     setError("");
     try {
+      const contacts: Contact[] = form.contacts
+        .filter((c) => c.name.trim())
+        .map((c, i) => ({
+          id: -(i + 1),
+          name: c.name.trim(),
+          role: c.role.trim(),
+          phone: c.phone.trim(),
+        }));
+
+      const payload = {
+        name: form.name.trim(),
+        previousName: form.previousName.trim() || null,
+        firstContactDate: form.firstContactDate || null,
+        status: form.status,
+        referredById: form.referredById ? Number(form.referredById) : null,
+        notes: form.notes.trim() || null,
+        contacts,
+      };
+
       if (editId) {
-        updateClient(editId, {
-          name: form.name.trim(),
-          organization: form.organization || null,
-          phone: form.phone || null,
-          email: form.email || null,
-          firstContactDate: form.firstContactDate || null,
-          status: form.status,
-          notes: form.notes || null,
-        });
+        updateClient(editId, payload);
       } else {
-        createClient({
-          name: form.name.trim(),
-          organization: form.organization || null,
-          phone: form.phone || null,
-          email: form.email || null,
-          firstContactDate: form.firstContactDate || null,
-          status: form.status,
-          notes: form.notes || null,
-        });
+        createClient(payload);
       }
       setModalOpen(false);
       load();
@@ -106,36 +136,42 @@ export default function ClientsPage() {
   };
 
   const remove = (id: number, name: string) => {
-    if (!confirm(`هل أنت متأكد من حذف العميل "${name}"؟\nسيتم حذف جميع الخدمات والتحصيلات المرتبطة به.`))
+    if (
+      !confirm(
+        `حذف العميل «${name}»؟\nسيُحذف ما يرتبط به من خدمات وتحصيل.`
+      )
+    )
       return;
     deleteClient(id);
     load();
   };
 
   const filtered = clients.filter((c) => {
+    const q = search.trim();
+    const inContacts = c.contacts.some(
+      (x) => x.name.includes(q) || x.phone.includes(q)
+    );
     const matchesSearch =
-      !search ||
-      c.name.includes(search) ||
-      (c.code || "").includes(search) ||
-      (c.organization || "").includes(search) ||
-      (c.phone || "").includes(search);
+      !q ||
+      c.name.includes(q) ||
+      (c.previousName || "").includes(q) ||
+      c.code.includes(q) ||
+      inContacts;
     const matchesStatus = statusFilter === "الكل" || c.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  const set = (k: keyof typeof form, v: string) =>
-    setForm((p) => ({ ...p, [k]: v }));
+  const referrerOptions = clients
+    .filter((c) => c.id !== editId)
+    .map((c) => ({ value: String(c.id), label: c.name }));
 
   return (
     <>
       <PageHeader
         title="العملاء"
-        subtitle={`${clients.length} عميل مسجّل`}
+        subtitle={`${clients.length} جهة مسجّلة`}
         action={
           <Button onClick={openCreate}>
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 9v3m0 0v3m0-3h3m-3 0h-3M5 20h14a2 2 0 0 0 2-2V8l-7-5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />
-            </svg>
             عميل جديد
           </Button>
         }
@@ -143,21 +179,16 @@ export default function ClientsPage() {
 
       <div className="p-8">
         <div className="flex flex-wrap items-center gap-3 mb-5">
-          <div className="relative flex-1 min-w-[240px]">
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="بحث بالاسم أو الرمز أو الجهة أو الجوال..."
-              className="w-full px-4 py-2.5 pr-10 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm focus:outline-none focus:ring-2 focus:ring-[#194c3c]/30 focus:border-[#194c3c]"
-            />
-            <svg className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#8a9688]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 21l-6-6m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z" />
-            </svg>
-          </div>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="بحث بالجهة أو جهة التواصل أو الرمز..."
+            className="flex-1 min-w-[240px] px-4 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm focus:outline-none focus:ring-2 focus:ring-[#194c3c]/30"
+          />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm focus:outline-none focus:ring-2 focus:ring-[#194c3c]/30"
+            className="px-4 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm"
           >
             <option>الكل</option>
             {STATUS_OPTIONS.map((s) => (
@@ -166,78 +197,216 @@ export default function ClientsPage() {
           </select>
         </div>
 
-        <div className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] overflow-hidden">
+        <div className="space-y-3">
           {loading ? (
             <div className="p-8 text-center text-[#667068]">جارٍ التحميل...</div>
           ) : filtered.length === 0 ? (
-            <div className="p-12 text-center">
-              <p className="text-[#667068] font-medium">لا يوجد عملاء مطابقون</p>
-              <p className="text-[#8a9688] text-sm mt-1">ابدأ بإضافة أول عميل</p>
+            <div className="p-12 text-center bg-[#fafbf7] rounded-2xl border border-[#dfe5dc]">
+              <p className="text-[#667068] font-medium">لا يوجد عملاء</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-[#eef2e9] text-[#667068] text-xs">
-                    <th className="px-4 py-3 text-right font-medium">الرمز</th>
-                    <th className="px-4 py-3 text-right font-medium">اسم العميل</th>
-                    <th className="px-4 py-3 text-right font-medium">الجهة</th>
-                    <th className="px-4 py-3 text-right font-medium">الجوال</th>
-                    <th className="px-4 py-3 text-right font-medium">البريد</th>
-                    <th className="px-4 py-3 text-right font-medium">أول تواصل</th>
-                    <th className="px-4 py-3 text-right font-medium">الحالة</th>
-                    <th className="px-4 py-3 text-right font-medium">إجراءات</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#dfe5dc]">
-                  {filtered.map((c) => (
-                    <tr key={c.id} className="hover:bg-[#eef2e9]/50 transition-colors">
-                      <td className="px-4 py-3 text-[#667068] font-mono text-xs font-medium">{c.code}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-[#202e28]">{c.name}</div>
-                        {c.notes && <div className="text-xs text-[#8a9688] truncate max-w-[200px]">{c.notes}</div>}
-                      </td>
-                      <td className="px-4 py-3 text-[#667068]">{c.organization || "—"}</td>
-                      <td className="px-4 py-3 text-[#667068]" dir="ltr">{c.phone || "—"}</td>
-                      <td className="px-4 py-3 text-[#667068]" dir="ltr">{c.email || "—"}</td>
-                      <td className="px-4 py-3 text-[#667068]">{c.firstContactDate || "—"}</td>
-                      <td className="px-4 py-3"><Badge status={c.status} /></td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          <button onClick={() => openEdit(c)} className="w-8 h-8 rounded-lg flex items-center justify-center text-[#667068] hover:bg-[#eef2e9] hover:text-[#194c3c] transition-colors" title="تعديل">
-                            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5m-1.414-9.414a2 2 0 1 1 2.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                          </button>
-                          <button onClick={() => remove(c.id, c.name)} className="w-8 h-8 rounded-lg flex items-center justify-center text-[#667068] hover:bg-red-50 hover:text-red-600 transition-colors" title="حذف">
-                            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 7l-.867 12.142A2 2 0 0 1 16.138 21H7.862a2 2 0 0 1-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3M4 7h16" /></svg>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            filtered.map((c) => {
+              const souq = getReferralCount(c.id);
+              const referrer = c.referredById
+                ? clients.find((x) => x.id === c.referredById)
+                : null;
+              return (
+                <div
+                  key={c.id}
+                  className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-5 hover:border-[#194c3c]/25 transition-colors"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="text-xs font-mono text-[#8a9688]">{c.code}</span>
+                        <h3 className="text-base font-bold text-[#202e28]">{c.name}</h3>
+                        <SouqLiBadge count={souq} />
+                        <Badge status={c.status} />
+                      </div>
+                      {c.previousName && (
+                        <p className="text-xs text-[#8a9688] mb-1">
+                          الاسم السابق: {c.previousName}
+                        </p>
+                      )}
+                      <p className="text-xs text-[#667068]">
+                        أول تواصل: {c.firstContactDate || "—"}
+                        {referrer && (
+                          <> · مُحال من: <span className="font-medium">{referrer.name}</span></>
+                        )}
+                      </p>
+                      {c.notes && (
+                        <p className="text-xs text-[#8a9688] mt-2 max-w-2xl leading-relaxed">
+                          {c.notes}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex gap-1">
+                      <button
+                        onClick={() => openEdit(c)}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[#667068] hover:bg-[#eef2e9] hover:text-[#194c3c]"
+                        title="تعديل"
+                      >
+                        ✎
+                      </button>
+                      <button
+                        onClick={() => remove(c.id, c.name)}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-[#667068] hover:bg-red-50 hover:text-red-600"
+                        title="حذف"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+
+                  {c.contacts.length > 0 && (
+                    <div className="mt-4 pt-3 border-t border-[#dfe5dc]">
+                      <div className="text-[11px] font-semibold text-[#667068] mb-2">
+                        جهات التواصل
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {c.contacts.map((p) => (
+                          <div
+                            key={p.id}
+                            className="px-3 py-2 rounded-xl bg-[#eef2e9] border border-[#dfe5dc] text-sm"
+                          >
+                            <span className="font-medium text-[#202e28]">{p.name}</span>
+                            {p.role && (
+                              <span className="text-[#667068]"> · {p.role}</span>
+                            )}
+                            {p.phone && (
+                              <span className="text-[#8a9688] mr-2" dir="ltr">
+                                {" "}
+                                {p.phone}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editId ? "تعديل بيانات العميل" : "إضافة عميل جديد"}>
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editId ? "تعديل العميل" : "عميل جديد"}
+        maxWidth="max-w-2xl"
+      >
         <div className="space-y-4">
-          {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm border border-red-100">{error}</div>}
-          <TextField label="اسم العميل" value={form.name} onChange={(v) => set("name", v)} required placeholder="مثال: محمد العتيبي" />
+          {error && (
+            <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>
+          )}
+          <TextField
+            label="اسم العميل (الجهة / الاسم التجاري)"
+            value={form.name}
+            onChange={(v) => setForm((p) => ({ ...p, name: v }))}
+            required
+            placeholder="مثال: سكون كافية"
+          />
+          <TextField
+            label="اسم سابق (إن وُجد)"
+            value={form.previousName}
+            onChange={(v) => setForm((p) => ({ ...p, previousName: v }))}
+            placeholder="مثال: بصمة إيما"
+          />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <TextField label="الجهة / المؤسسة" value={form.organization} onChange={(v) => set("organization", v)} placeholder="اسم الشركة" />
-            <SelectField label="الحالة" value={form.status} onChange={(v) => set("status", v)} options={STATUS_OPTIONS} required />
+            <TextField
+              label="تاريخ أول تواصل"
+              value={form.firstContactDate}
+              onChange={(v) => setForm((p) => ({ ...p, firstContactDate: v }))}
+              type="date"
+            />
+            <SelectField
+              label="الحالة"
+              value={form.status}
+              onChange={(v) => setForm((p) => ({ ...p, status: v }))}
+              options={STATUS_OPTIONS}
+            />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <TextField label="رقم الجوال" value={form.phone} onChange={(v) => set("phone", v)} placeholder="05xxxxxxxx" />
-            <TextField label="البريد الإلكتروني" value={form.email} onChange={(v) => set("email", v)} type="email" placeholder="name@example.com" />
+          <SelectFieldKV
+            label="مُحال من (عميل آخر)"
+            value={form.referredById}
+            onChange={(v) => setForm((p) => ({ ...p, referredById: v }))}
+            options={referrerOptions}
+            placeholder="— لا يوجد —"
+          />
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm font-medium text-[#35403a]">جهات التواصل</span>
+              <button
+                type="button"
+                className="text-xs text-[#194c3c] font-semibold"
+                onClick={() =>
+                  setForm((p) => ({
+                    ...p,
+                    contacts: [...p.contacts, { name: "", role: "", phone: "" }],
+                  }))
+                }
+              >
+                + إضافة فرد
+              </button>
+            </div>
+            <div className="space-y-3">
+              {form.contacts.map((ct, i) => (
+                <div
+                  key={i}
+                  className="grid grid-cols-1 md:grid-cols-3 gap-2 p-3 rounded-xl bg-[#eef2e9]/60 border border-[#dfe5dc]"
+                >
+                  <TextField
+                    label="الاسم"
+                    value={ct.name}
+                    onChange={(v) => {
+                      const contacts = [...form.contacts];
+                      contacts[i] = { ...contacts[i], name: v };
+                      setForm((p) => ({ ...p, contacts }));
+                    }}
+                    placeholder="أمير"
+                  />
+                  <TextField
+                    label="المسمّى"
+                    value={ct.role}
+                    onChange={(v) => {
+                      const contacts = [...form.contacts];
+                      contacts[i] = { ...contacts[i], role: v };
+                      setForm((p) => ({ ...p, contacts }));
+                    }}
+                    placeholder="مدير العلامة"
+                  />
+                  <TextField
+                    label="الجوال"
+                    value={ct.phone}
+                    onChange={(v) => {
+                      const contacts = [...form.contacts];
+                      contacts[i] = { ...contacts[i], phone: v };
+                      setForm((p) => ({ ...p, contacts }));
+                    }}
+                    placeholder="05xxxxxxxx"
+                  />
+                </div>
+              ))}
+            </div>
           </div>
-          <TextField label="تاريخ أول تواصل" value={form.firstContactDate} onChange={(v) => set("firstContactDate", v)} type="date" />
-          <TextArea label="ملاحظات" value={form.notes} onChange={(v) => set("notes", v)} placeholder="ملاحظات إضافية..." />
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#dfe5dc]">
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>إلغاء</Button>
-            <Button onClick={save} disabled={saving}>{saving ? "جارٍ الحفظ..." : editId ? "حفظ التعديلات" : "إضافة العميل"}</Button>
+
+          <TextArea
+            label="ملاحظات"
+            value={form.notes}
+            onChange={(v) => setForm((p) => ({ ...p, notes: v }))}
+            placeholder="متابعة أسبوعية، سياق، تفاصيل..."
+          />
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-[#dfe5dc]">
+            <Button variant="secondary" onClick={() => setModalOpen(false)}>
+              إلغاء
+            </Button>
+            <Button onClick={save} disabled={saving}>
+              {saving ? "جارٍ الحفظ..." : editId ? "حفظ" : "إضافة"}
+            </Button>
           </div>
         </div>
       </Modal>
