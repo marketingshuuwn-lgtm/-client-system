@@ -1,7 +1,7 @@
 /**
  * مخزن محلي — وكالة نقرة
  * listPrice = سعر الخدمة | amount = المتفق بعد الخصم
- * activities = زيارات واجتماعات وطلبات (ليست ملاحظات عابرة)
+ * activities = زيارات واجتماعات وطلبات
  */
 
 export type Contact = {
@@ -31,14 +31,11 @@ export type Service = {
   clientId: number;
   clientName: string;
   title: string;
-  /** سعر القائمة / الكتالوج */
   listPrice: number | null;
-  /** المتفق مع العميل بعد خصم/عرض */
   amount: number | null;
   approxDuration: string | null;
   deliveryDate: string | null;
   status: string;
-  /** سبب الخصم أو سياق الاتفاق */
   dealNote: string | null;
   notes: string | null;
   createdAt: string;
@@ -54,7 +51,6 @@ export type Contract = {
   startDate: string | null;
   endDate: string | null;
   amount: number | null;
-  /** يوم الاستحقاق الشهري إن وُجد */
   billingDay: number | null;
   status: string;
   notes: string | null;
@@ -77,7 +73,6 @@ export type Payment = {
   updatedAt: string;
 };
 
-/** أحداث مهمة — ليست ملاحظة عابرة */
 export type Activity = {
   id: number;
   clientId: number;
@@ -107,8 +102,8 @@ type StoreData = {
   };
 };
 
-const STORAGE_KEY = "naqrah-client-system-v4";
-const STORE_VERSION = 4;
+const STORAGE_KEY = "naqrah-client-system-v5";
+const STORE_VERSION = 5;
 
 function now() {
   return new Date().toISOString();
@@ -186,7 +181,7 @@ function defaultSeed(): StoreData {
         firstContactDate: "2026-10-20",
         status: "نشط",
         referredById: null,
-        notes: "أخو ناصر والمسؤول عن الملف لنفسه ولناصر. سوق لي: نادر2 + أحمد أبو ريتاج.",
+        notes: "أخو ناصر والمسؤول عن الملف. سوق لي: نادر2 + أحمد أبو ريتاج.",
         contacts: [{ id: 6, name: "نادر1", role: "المسؤول عن الملف", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
@@ -238,7 +233,7 @@ function defaultSeed(): StoreData {
         firstContactDate: "2026-11-21",
         status: "متوقف",
         referredById: 7,
-        notes: "طلب عبر محمود 17/11. وقف الإعلان وإلغاء التعاقد الشهري. إضافي: شكوى جوجل + تصوير ملكية من العميل.",
+        notes: "وقف الإعلان وإلغاء التعاقد. شكوى جوجل + تصوير ملكية.",
         contacts: [{ id: 10, name: "عبدالرحمن", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
@@ -251,7 +246,7 @@ function defaultSeed(): StoreData {
         firstContactDate: "2026-11-26",
         status: "متوقف",
         referredById: 7,
-        notes: "الطلب من محمود 25/11. أُلغيت الخدمة.",
+        notes: "أُلغيت الخدمة.",
         contacts: [{ id: 11, name: "السيد هندي أبو عمر", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
@@ -264,7 +259,7 @@ function defaultSeed(): StoreData {
         firstContactDate: "2026-12-02",
         status: "نشط",
         referredById: 7,
-        notes: "مشكلة اختفاء الملف — أُصلح مجدداً مع إعلان جديد.",
+        notes: "مشكلة اختفاء الملف — أُصلح مع إعلان جديد.",
         contacts: [{ id: 12, name: "شعبان شحاته", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
@@ -277,7 +272,8 @@ function defaultSeed(): StoreData {
         firstContactDate: "2026-12-02",
         status: "نشط",
         referredById: null,
-        notes: "سوق لي مؤمن علي. دفعات مجدولة يناير 2027.",
+        notes:
+          "اتفاق: إعلان 250 + موقع 400. واصل 150. متبقي: 5/1 → 350 (100 إعلان+250 موقع)، 15/1 → 150 موقع. سوق لي مؤمن علي.",
         contacts: [{ id: 13, name: "ياسين عبدالوهاب", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
@@ -290,14 +286,13 @@ function defaultSeed(): StoreData {
         firstContactDate: "2026-12-07",
         status: "نشط",
         referredById: 12,
-        notes: "معالجة ملف قديم مستمرة (تغيير رقم أو حذف).",
+        notes: "معالجة ملف قديم مستمرة.",
         contacts: [{ id: 14, name: "مؤمن علي", role: "جهة التواصل", phone: "" }],
         createdAt: ts,
         updatedAt: ts,
       },
     ],
     services: [
-      // مصطفى
       {
         id: 1,
         code: "SC-0001",
@@ -309,7 +304,7 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-10-06",
         status: "مكتمل",
-        dealNote: "ضمن باقة بعد خصم سوق لي — إجمالي الباقة المتفق 500",
+        dealNote: "باقة بعد خصم سوق لي — إجمالي 500",
         notes: null,
         createdAt: ts,
         updatedAt: ts,
@@ -325,12 +320,11 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-10-05",
         status: "مكتمل",
-        dealNote: "ضمن باقة بعد خصم سوق لي — إجمالي الباقة المتفق 500",
+        dealNote: "باقة بعد خصم سوق لي — إجمالي 500",
         notes: null,
         createdAt: ts,
         updatedAt: ts,
       },
-      // عبدالرزاق
       {
         id: 3,
         code: "SC-0003",
@@ -342,7 +336,7 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-10-05",
         status: "مكتمل",
-        dealNote: "خصم إحالة — إجمالي الباقة المتفق 500",
+        dealNote: "خصم إحالة — إجمالي 500",
         notes: null,
         createdAt: ts,
         updatedAt: ts,
@@ -358,12 +352,11 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-10-04",
         status: "مكتمل",
-        dealNote: "خصم إحالة — إجمالي الباقة المتفق 500",
+        dealNote: "خصم إحالة — إجمالي 500",
         notes: null,
         createdAt: ts,
         updatedAt: ts,
       },
-      // ناصر
       {
         id: 5,
         code: "SC-0005",
@@ -376,11 +369,10 @@ function defaultSeed(): StoreData {
         deliveryDate: null,
         status: "جاري",
         dealNote: null,
-        notes: "كانت فحص/إصلاح ثم اتُفق على ملف جديد",
+        notes: "كانت فحص/إصلاح ثم ملف جديد",
         createdAt: ts,
         updatedAt: ts,
       },
-      // سكون
       {
         id: 6,
         code: "SC-0006",
@@ -393,11 +385,10 @@ function defaultSeed(): StoreData {
         deliveryDate: null,
         status: "جاري",
         dealNote: null,
-        notes: "عربون 170 — جاري بعد عرض الخطة",
+        notes: "عربون 170",
         createdAt: ts,
         updatedAt: ts,
       },
-      // نادر1
       {
         id: 7,
         code: "SC-0007",
@@ -409,12 +400,11 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-10-25",
         status: "مكتمل",
-        dealNote: "تعديل رقم ملف تجاري",
+        dealNote: "تعديل رقم ملف",
         notes: null,
         createdAt: ts,
         updatedAt: ts,
       },
-      // أحمد
       {
         id: 8,
         code: "SC-0008",
@@ -431,7 +421,6 @@ function defaultSeed(): StoreData {
         createdAt: ts,
         updatedAt: ts,
       },
-      // محمود
       {
         id: 9,
         code: "SC-0009",
@@ -448,7 +437,6 @@ function defaultSeed(): StoreData {
         createdAt: ts,
         updatedAt: ts,
       },
-      // نادر2
       {
         id: 10,
         code: "SC-0010",
@@ -465,7 +453,6 @@ function defaultSeed(): StoreData {
         createdAt: ts,
         updatedAt: ts,
       },
-      // عبدالرحمن
       {
         id: 11,
         code: "SC-0011",
@@ -477,7 +464,7 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-11-27",
         status: "مكتمل",
-        dealNote: "مع الإعلان — إجمالي متفق 400",
+        dealNote: "مع الإعلان — إجمالي 400",
         notes: null,
         createdAt: ts,
         updatedAt: ts,
@@ -493,12 +480,11 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-11-27",
         status: "ملغي",
-        dealNote: "خصم إحالة محمود — ضمن إجمالي 400 ثم أُلغي الإعلان",
-        notes: "رفع شكوى لجوجل + تصوير ملكية من العميل",
+        dealNote: "خصم إحالة محمود — ثم أُلغي",
+        notes: null,
         createdAt: ts,
         updatedAt: ts,
       },
-      // هندي
       {
         id: 13,
         code: "SC-0013",
@@ -510,12 +496,11 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-11-25",
         status: "ملغي",
-        dealNote: "دُفع 150 ثم أُلغيت الخدمة",
+        dealNote: "دُفع 150 ثم أُلغيت",
         notes: null,
         createdAt: ts,
         updatedAt: ts,
       },
-      // شعبان
       {
         id: 14,
         code: "SC-0014",
@@ -559,12 +544,11 @@ function defaultSeed(): StoreData {
         approxDuration: null,
         deliveryDate: "2026-12-11",
         status: "مكتمل",
-        dealNote: "150 إصلاح + 150 رفع تعليق وإعلان",
-        notes: "بعد اختفاء الملف ومشكلة الإعلان",
+        dealNote: "150 + 150",
+        notes: null,
         createdAt: ts,
         updatedAt: ts,
       },
-      // ياسين
       {
         id: 17,
         code: "SC-0017",
@@ -577,7 +561,7 @@ function defaultSeed(): StoreData {
         deliveryDate: "2026-12-03",
         status: "مكتمل",
         dealNote: null,
-        notes: "متبقي 100 مستحق 5/1/2027",
+        notes: "واصل 150 — متبقي 100 في 5/1/2027",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -593,11 +577,10 @@ function defaultSeed(): StoreData {
         deliveryDate: "2026-12-12",
         status: "مكتمل",
         dealNote: "خصم سوق لي من 650 إلى 400",
-        notes: null,
+        notes: "250 في 5/1 + 150 في 15/1",
         createdAt: ts,
         updatedAt: ts,
       },
-      // مؤمن
       {
         id: 19,
         code: "SC-0019",
@@ -610,7 +593,7 @@ function defaultSeed(): StoreData {
         deliveryDate: "2026-12-20",
         status: "جاري",
         dealNote: null,
-        notes: "تسليم أولي 14/12 — نهائي 20/12. متابعة ملف قديم مستمرة.",
+        notes: "متابعة ملف قديم مستمرة",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -627,7 +610,7 @@ function defaultSeed(): StoreData {
         amount: 150,
         billingDay: 9,
         status: "جاري",
-        notes: "يُدفع كل يوم 9 من كل شهر",
+        notes: "يوم 9 كل شهر",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -642,7 +625,7 @@ function defaultSeed(): StoreData {
         amount: 150,
         billingDay: 1,
         status: "جاري",
-        notes: "يُدفع كل يوم 1 من كل شهر",
+        notes: "يوم 1 كل شهر",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -657,7 +640,7 @@ function defaultSeed(): StoreData {
         amount: 150,
         billingDay: 20,
         status: "ملغي",
-        notes: "أُلغي مع وقف الإعلان",
+        notes: "أُلغي",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -672,7 +655,7 @@ function defaultSeed(): StoreData {
         amount: 150,
         billingDay: 6,
         status: "جاري",
-        notes: "يُدفع كل يوم 6 من كل شهر",
+        notes: "يوم 6 كل شهر",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -688,7 +671,7 @@ function defaultSeed(): StoreData {
         amount: 500,
         paymentDate: "2026-10-08",
         status: "مسددة",
-        notes: "إجمالي الباقة بعد الخصم",
+        notes: "إجمالي الباقة",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -716,7 +699,7 @@ function defaultSeed(): StoreData {
         amount: 250,
         paymentDate: "2026-10-08",
         status: "مسددة",
-        notes: "دفعة متممة",
+        notes: "متمم",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -744,7 +727,7 @@ function defaultSeed(): StoreData {
         amount: 100,
         paymentDate: null,
         status: "مطلوبة",
-        notes: "باقي المتفق 250",
+        notes: "باقي 250",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -786,7 +769,7 @@ function defaultSeed(): StoreData {
         amount: 250,
         paymentDate: "2026-11-10",
         status: "مسددة",
-        notes: "جزء من إيصال مشترك 500 مع محمود",
+        notes: "جزء من إيصال 500 مع محمود",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -800,7 +783,7 @@ function defaultSeed(): StoreData {
         amount: 250,
         paymentDate: "2026-11-10",
         status: "مسددة",
-        notes: "جزء من إيصال مشترك 500 مع أحمد",
+        notes: "جزء من إيصال 500 مع أحمد",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -828,7 +811,7 @@ function defaultSeed(): StoreData {
         amount: 400,
         paymentDate: "2026-11-29",
         status: "مسددة",
-        notes: "ملف + إعلان بعد الخصم",
+        notes: "ملف + إعلان",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -842,7 +825,7 @@ function defaultSeed(): StoreData {
         amount: 150,
         paymentDate: "2026-11-29",
         status: "مسددة",
-        notes: "ثم أُلغيت الخدمة",
+        notes: "ثم أُلغيت",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -870,10 +853,13 @@ function defaultSeed(): StoreData {
         amount: 300,
         paymentDate: "2026-12-11",
         status: "مسددة",
-        notes: "إصلاح + رفع تعليق وإعلان",
+        notes: "إصلاح + إعلان",
         createdAt: ts,
         updatedAt: ts,
       },
+      // —— مشتل المونسية ——
+      // اتفاق: إعلان 250 + موقع 400 = 650 | واصل 150 | متبقي 500
+      // 5/1: 350 (100 إعلان + 250 موقع) | 15/1: 150 موقع
       {
         id: 15,
         code: "P-0015",
@@ -884,7 +870,7 @@ function defaultSeed(): StoreData {
         amount: 150,
         paymentDate: "2026-12-03",
         status: "مسددة",
-        notes: "جزء من الإعلان",
+        notes: "من الإعلان (واصل)",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -898,7 +884,7 @@ function defaultSeed(): StoreData {
         amount: 100,
         paymentDate: "2027-01-05",
         status: "مطلوبة",
-        notes: "باقي الإعلان — مع 250 من الموقع في نفس اليوم",
+        notes: "باقي الإعلان — ضمن دفعة 350 يوم 5/1",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -912,7 +898,7 @@ function defaultSeed(): StoreData {
         amount: 250,
         paymentDate: "2027-01-05",
         status: "مطلوبة",
-        notes: "جزء من الموقع",
+        notes: "جزء من الموقع — ضمن دفعة 350 يوم 5/1",
         createdAt: ts,
         updatedAt: ts,
       },
@@ -923,7 +909,7 @@ function defaultSeed(): StoreData {
         clientName: "مشتل المونسية",
         serviceId: 18,
         contractId: null,
-        amount: 250,
+        amount: 150,
         paymentDate: "2027-01-15",
         status: "مطلوبة",
         notes: "متبقي الموقع",
@@ -967,7 +953,7 @@ function defaultSeed(): StoreData {
         serviceId: 6,
         type: "مكالمة",
         date: "2026-12-07",
-        title: "مكالمة عرض خدمات 20 دقيقة",
+        title: "مكالمة عرض 20 دقيقة",
         details: null,
         createdAt: ts,
       },
@@ -1001,29 +987,7 @@ function defaultSeed(): StoreData {
         type: "زيارة",
         date: "2026-12-14",
         title: "زيارة وتصوير",
-        details: "مع معالجة ملف قديم — العمل ما زال قائماً",
-        createdAt: ts,
-      },
-      {
-        id: 5,
-        clientId: 9,
-        clientName: "مؤسسة منتهى شبيب العتيبي للتجارة",
-        serviceId: 12,
-        type: "طلب",
-        date: "2026-11-17",
-        title: "طلب الخدمة عبر محمود",
-        details: null,
-        createdAt: ts,
-      },
-      {
-        id: 6,
-        clientId: 10,
-        clientName: "مؤسسة رحاب أحمد الزغبي للتجارة",
-        serviceId: 13,
-        type: "طلب",
-        date: "2026-11-25",
-        title: "طلب عبر محمود",
-        details: null,
+        details: "معالجة ملف قديم",
         createdAt: ts,
       },
     ],
@@ -1033,7 +997,7 @@ function defaultSeed(): StoreData {
       service: 20,
       contract: 5,
       payment: 21,
-      activity: 7,
+      activity: 5,
     },
   };
 }
@@ -1402,8 +1366,6 @@ export function getDashboardStats() {
   const totalWaiting = data.payments
     .filter((p) => p.status === "منتظرة")
     .reduce((s, p) => s + (p.amount || 0), 0);
-  const agreedServices = data.services.reduce((s, x) => s + (x.amount || 0), 0);
-  const listServices = data.services.reduce((s, x) => s + (x.listPrice || 0), 0);
   return {
     clients: data.clients.length,
     activeClients: data.clients.filter((c) => c.status === "نشط").length,
@@ -1415,8 +1377,6 @@ export function getDashboardStats() {
     totalRequired,
     totalWaiting,
     requiredCount: data.payments.filter((p) => p.status === "مطلوبة").length,
-    agreedServices,
-    listServices,
   };
 }
 

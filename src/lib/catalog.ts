@@ -1,7 +1,5 @@
 /**
- * دليل الخدمات والتسعير — وكالة نقرة
- * استراتيجية المرحلة (حتى أبريل 2027): حجم صفقات مع محلات ومشاريع صغيرة
- * خدمة رئيسية / خدمة إضافية — خصم 15٪ على الإضافية مع رئيسية
+ * دليل الخدمات والتسعير — قابل للتحرير محلياً
  */
 
 export type ServiceKind = "رئيسية" | "إضافية";
@@ -12,27 +10,26 @@ export type CatalogItem = {
   name: string;
   price: number;
   kind: ServiceKind;
-  /** مثل: سنوياً */
   unit?: string;
   note?: string;
 };
 
-/** نسبة خصم الخدمة الإضافية عند وجود خدمة رئيسية */
 export const ADDON_DISCOUNT_PERCENT = 15;
 
 export function priceAfterAddonDiscount(price: number): number {
   return Math.round(price * (1 - ADDON_DISCOUNT_PERCENT / 100));
 }
 
-export const SERVICE_CATALOG: CatalogItem[] = [
-  // —— الموقع ——
+const CATALOG_KEY = "naqrah-service-catalog-v1";
+
+export const DEFAULT_CATALOG: CatalogItem[] = [
   {
     id: "web-profile",
     section: "الموقع",
     name: "موقع تعريفي",
     price: 1400,
     kind: "رئيسية",
-    note: "نطاق مكتوب عند البيع: عدد الصفحات، جولات التعديل، مدة التسليم، وما خارج السعر",
+    note: "نطاق مكتوب عند البيع",
   },
   {
     id: "web-landing",
@@ -40,10 +37,7 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     name: "موقع هبوط",
     price: 600,
     kind: "رئيسية",
-    note: "نطاق مكتوب عند البيع: صفحة واحدة، جولات التعديل، مدة التسليم، وما خارج السعر",
   },
-
-  // —— الملف التجاري ——
   {
     id: "gbp-create",
     section: "الملف التجاري",
@@ -65,8 +59,13 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     price: 250,
     kind: "رئيسية",
   },
-
-  // —— الإعلان ——
+  {
+    id: "ad-account",
+    section: "الإعلان",
+    name: "حساب إعلاني وإعلان",
+    price: 250,
+    kind: "رئيسية",
+  },
   {
     id: "ad-google",
     section: "الإعلان",
@@ -81,8 +80,14 @@ export const SERVICE_CATALOG: CatalogItem[] = [
     price: 400,
     kind: "رئيسية",
   },
-
-  // —— خدمات إضافية (خصم 15٪ مع خدمة رئيسية) ——
+  {
+    id: "ad-monthly",
+    section: "الإعلان",
+    name: "متابعة شهرية للإعلان",
+    price: 150,
+    kind: "رئيسية",
+    unit: "شهرياً",
+  },
   {
     id: "addon-hosting",
     section: "خدمات إضافية",
@@ -136,15 +141,77 @@ export const SERVICE_CATALOG: CatalogItem[] = [
   },
 ];
 
-export function getCatalogSections(): string[] {
-  const set = new Set(SERVICE_CATALOG.map((i) => i.section));
-  return Array.from(set);
+/** للتوافق مع الاستيرادات القديمة */
+export const SERVICE_CATALOG = DEFAULT_CATALOG;
+
+function canStore() {
+  return typeof window !== "undefined";
 }
 
-export function getCatalogBySection(section: string): CatalogItem[] {
-  return SERVICE_CATALOG.filter((i) => i.section === section);
+export function getCatalog(): CatalogItem[] {
+  if (!canStore()) return DEFAULT_CATALOG.map((x) => ({ ...x }));
+  try {
+    const raw = localStorage.getItem(CATALOG_KEY);
+    if (!raw) {
+      localStorage.setItem(CATALOG_KEY, JSON.stringify(DEFAULT_CATALOG));
+      return DEFAULT_CATALOG.map((x) => ({ ...x }));
+    }
+    const list = JSON.parse(raw) as CatalogItem[];
+    if (!Array.isArray(list) || list.length === 0) {
+      localStorage.setItem(CATALOG_KEY, JSON.stringify(DEFAULT_CATALOG));
+      return DEFAULT_CATALOG.map((x) => ({ ...x }));
+    }
+    return list;
+  } catch {
+    return DEFAULT_CATALOG.map((x) => ({ ...x }));
+  }
 }
 
-export function findCatalogItem(id: string): CatalogItem | undefined {
-  return SERVICE_CATALOG.find((i) => i.id === id);
+function persist(list: CatalogItem[]) {
+  if (!canStore()) return;
+  localStorage.setItem(CATALOG_KEY, JSON.stringify(list));
+}
+
+export function saveCatalog(list: CatalogItem[]) {
+  persist(list);
+  return list;
+}
+
+export function upsertCatalogItem(item: CatalogItem): CatalogItem[] {
+  const list = getCatalog();
+  const idx = list.findIndex((x) => x.id === item.id);
+  if (idx >= 0) list[idx] = item;
+  else list.push(item);
+  persist(list);
+  return list;
+}
+
+export function deleteCatalogItem(id: string): CatalogItem[] {
+  const list = getCatalog().filter((x) => x.id !== id);
+  persist(list);
+  return list;
+}
+
+export function resetCatalog(): CatalogItem[] {
+  persist(DEFAULT_CATALOG);
+  return DEFAULT_CATALOG.map((x) => ({ ...x }));
+}
+
+export function getCatalogSections(list?: CatalogItem[]): string[] {
+  const src = list || getCatalog();
+  return Array.from(new Set(src.map((i) => i.section)));
+}
+
+export function getCatalogBySection(section: string, list?: CatalogItem[]): CatalogItem[] {
+  const src = list || getCatalog();
+  return src.filter((i) => i.section === section);
+}
+
+export function findCatalogItem(id: string, list?: CatalogItem[]): CatalogItem | undefined {
+  const src = list || getCatalog();
+  return src.find((i) => i.id === id);
+}
+
+export function newCatalogId(): string {
+  return `custom-${Date.now().toString(36)}`;
 }
