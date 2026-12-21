@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import Modal from "@/components/Modal";
 import {
@@ -16,7 +18,6 @@ import {
   getServices,
   getContracts,
   createService,
-  updateService,
   deleteService,
   createContract,
   updateContract,
@@ -44,14 +45,16 @@ function formatCurrency(n: number | null | undefined) {
 }
 
 export default function ServicesPage() {
+  const router = useRouter();
   const [tab, setTab] = useState<"services" | "contracts" | "catalog">("services");
   const [services, setServices] = useState<Service[]>([]);
   const [contracts, setContracts] = useState<Contract[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("الكل");
   const [modalOpen, setModalOpen] = useState(false);
-  const [editId, setEditId] = useState<number | null>(null);
+  const [editContractId, setEditContractId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [catalogId, setCatalogId] = useState("");
@@ -60,10 +63,12 @@ export default function ServicesPage() {
   const [svcForm, setSvcForm] = useState({
     clientId: "",
     title: "",
+    listPrice: "",
     amount: "",
     approxDuration: "",
     deliveryDate: "",
     status: "جاري",
+    dealNote: "",
     notes: "",
   });
 
@@ -73,6 +78,7 @@ export default function ServicesPage() {
     amount: "",
     startDate: "",
     endDate: "",
+    billingDay: "",
     status: "جاري",
     notes: "",
   });
@@ -97,7 +103,7 @@ export default function ServicesPage() {
         value: i.id,
         label: `${i.section} — ${i.name} (${i.price}${i.unit ? " " + i.unit : ""})`,
       })),
-      { value: CUSTOM_SERVICE_VALUE, label: "＋ خدمة مخصصة (غير موجودة في الدليل)" },
+      { value: CUSTOM_SERVICE_VALUE, label: "＋ خدمة مخصصة" },
     ],
     []
   );
@@ -109,8 +115,9 @@ export default function ServicesPage() {
       setSvcForm((p) => ({
         ...p,
         title: "",
+        listPrice: "",
         amount: "",
-        approxDuration: "",
+        dealNote: "",
         notes: "",
       }));
       return;
@@ -118,103 +125,90 @@ export default function ServicesPage() {
     const item = findCatalogItem(id);
     if (!item) return;
     const useDiscount = item.kind === "إضافية" && applyAddonDiscount;
-    const price = useDiscount ? priceAfterAddonDiscount(item.price) : item.price;
+    const agreed = useDiscount ? priceAfterAddonDiscount(item.price) : item.price;
     setSvcForm((p) => ({
       ...p,
       title: item.name,
-      amount: String(price),
-      notes:
-        item.kind === "إضافية"
-          ? useDiscount
-            ? `خدمة إضافية — خصم ${ADDON_DISCOUNT_PERCENT}٪ مع خدمة رئيسية (الأصل ${item.price}${item.unit ? " " + item.unit : ""})`
-            : `خدمة إضافية — السعر الكامل${item.unit ? " · " + item.unit : ""}`
-          : "",
+      listPrice: String(item.price),
+      amount: String(agreed),
+      dealNote: useDiscount
+        ? `خصم ${ADDON_DISCOUNT_PERCENT}٪ على خدمة إضافية`
+        : "",
     }));
   };
 
-  const openCreate = () => {
-    if (tab === "catalog") setTab("services");
-    setEditId(null);
+  const openCreateService = () => {
+    setTab("services");
     setError("");
     setCatalogId("");
     setApplyAddonDiscount(false);
-    if (tab === "contracts") {
-      setCtForm({
-        clientId: "",
-        title: "",
-        amount: "",
-        startDate: "",
-        endDate: "",
-        status: "جاري",
-        notes: "",
-      });
-    } else {
-      setSvcForm({
-        clientId: "",
-        title: "",
-        amount: "",
-        approxDuration: "",
-        deliveryDate: "",
-        status: "جاري",
-        notes: "",
-      });
-    }
+    setSvcForm({
+      clientId: "",
+      title: "",
+      listPrice: "",
+      amount: "",
+      approxDuration: "",
+      deliveryDate: "",
+      status: "جاري",
+      dealNote: "",
+      notes: "",
+    });
     setModalOpen(true);
   };
 
   const openCreateFromCatalog = (item: CatalogItem) => {
     setTab("services");
-    setEditId(null);
     setError("");
     setCatalogId(item.id);
     setApplyAddonDiscount(item.kind === "إضافية");
-    const price =
+    const agreed =
       item.kind === "إضافية"
         ? priceAfterAddonDiscount(item.price)
         : item.price;
     setSvcForm({
       clientId: "",
       title: item.name,
-      amount: String(price),
+      listPrice: String(item.price),
+      amount: String(agreed),
       approxDuration: "",
       deliveryDate: "",
       status: "جاري",
-      notes:
+      dealNote:
         item.kind === "إضافية"
-          ? `خدمة إضافية — خصم ${ADDON_DISCOUNT_PERCENT}٪ مع خدمة رئيسية (الأصل ${item.price}${item.unit ? " " + item.unit : ""})`
+          ? `خصم ${ADDON_DISCOUNT_PERCENT}٪ على خدمة إضافية`
           : "",
+      notes: "",
     });
     setModalOpen(true);
   };
 
-  const openEditService = (s: Service) => {
-    setTab("services");
-    setEditId(s.id);
-    const match = SERVICE_CATALOG.find((i) => i.name === s.title);
-    setCatalogId(match ? match.id : CUSTOM_SERVICE_VALUE);
-    setApplyAddonDiscount(false);
-    setSvcForm({
-      clientId: String(s.clientId),
-      title: s.title,
-      amount: s.amount != null ? String(s.amount) : "",
-      approxDuration: s.approxDuration || "",
-      deliveryDate: s.deliveryDate || "",
-      status: s.status,
-      notes: s.notes || "",
-    });
+  const openCreateContract = () => {
+    setTab("contracts");
+    setEditContractId(null);
     setError("");
+    setCtForm({
+      clientId: "",
+      title: "",
+      amount: "",
+      startDate: "",
+      endDate: "",
+      billingDay: "",
+      status: "جاري",
+      notes: "",
+    });
     setModalOpen(true);
   };
 
   const openEditContract = (c: Contract) => {
     setTab("contracts");
-    setEditId(c.id);
+    setEditContractId(c.id);
     setCtForm({
       clientId: String(c.clientId),
       title: c.title,
       amount: c.amount != null ? String(c.amount) : "",
       startDate: c.startDate || "",
       endDate: c.endDate || "",
+      billingDay: c.billingDay != null ? String(c.billingDay) : "",
       status: c.status,
       notes: c.notes || "",
     });
@@ -238,11 +232,14 @@ export default function ServicesPage() {
           amount: ctForm.amount ? Number(ctForm.amount) : null,
           startDate: ctForm.startDate || null,
           endDate: ctForm.endDate || null,
+          billingDay: ctForm.billingDay ? Number(ctForm.billingDay) : null,
           status: ctForm.status,
           notes: ctForm.notes || null,
         };
-        if (editId) updateContract(editId, payload);
+        if (editContractId) updateContract(editContractId, payload);
         else createContract(payload);
+        setModalOpen(false);
+        load();
       } else {
         if (!svcForm.clientId) {
           setError("اختر العميل");
@@ -250,46 +247,35 @@ export default function ServicesPage() {
           return;
         }
         if (!catalogId) {
-          setError("اختر الخدمة من الدليل أو خدمة مخصصة");
+          setError("اختر الخدمة من الدليل أو مخصصة");
           setSaving(false);
           return;
         }
-        if (isCustomService) {
-          if (!svcForm.title.trim()) {
-            setError("اسم الخدمة مطلوب");
-            setSaving(false);
-            return;
-          }
-          if (!svcForm.amount.trim()) {
-            setError("سعر الخدمة مطلوب");
-            setSaving(false);
-            return;
-          }
-          if (!svcForm.approxDuration.trim()) {
-            setError("المدة التقريبية مطلوبة");
-            setSaving(false);
-            return;
-          }
-        } else if (!svcForm.title.trim()) {
-          setError("اختر خدمة من الدليل");
+        if (!svcForm.title.trim()) {
+          setError("اسم الخدمة مطلوب");
           setSaving(false);
           return;
         }
-
-        const payload = {
+        if (isCustomService && !svcForm.amount.trim()) {
+          setError("السعر المتفق مطلوب");
+          setSaving(false);
+          return;
+        }
+        const created = createService({
           clientId: Number(svcForm.clientId),
           title: svcForm.title.trim(),
+          listPrice: svcForm.listPrice ? Number(svcForm.listPrice) : null,
           amount: svcForm.amount ? Number(svcForm.amount) : null,
           approxDuration: svcForm.approxDuration.trim() || null,
           deliveryDate: svcForm.deliveryDate || null,
           status: svcForm.status,
+          dealNote: svcForm.dealNote.trim() || null,
           notes: svcForm.notes.trim() || null,
-        };
-        if (editId) updateService(editId, payload);
-        else createService(payload);
+        });
+        setModalOpen(false);
+        load();
+        if (created) router.push(`/services/${created.id}`);
       }
-      setModalOpen(false);
-      load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "خطأ");
     } finally {
@@ -297,13 +283,17 @@ export default function ServicesPage() {
     }
   };
 
-  const filteredServices = services.filter(
-    (s) =>
-      !search ||
-      s.title.includes(search) ||
-      s.clientName.includes(search) ||
-      s.code.includes(search)
-  );
+  const filteredServices = services.filter((s) => {
+    const q = search.trim();
+    const matchQ =
+      !q ||
+      s.title.includes(q) ||
+      s.clientName.includes(q) ||
+      s.code.includes(q);
+    const matchS = statusFilter === "الكل" || s.status === statusFilter;
+    return matchQ && matchS;
+  });
+
   const filteredContracts = contracts.filter(
     (c) =>
       !search ||
@@ -318,10 +308,12 @@ export default function ServicesPage() {
     <>
       <PageHeader
         title="الخدمات والعقود"
-        subtitle={`${services.length} خدمة · ${contracts.length} عقد · دليل تسعير`}
+        subtitle={`${services.length} خدمة · ${contracts.length} عقد`}
         action={
-          tab !== "catalog" ? (
-            <Button onClick={openCreate}>سجل جديد</Button>
+          tab === "services" ? (
+            <Button onClick={openCreateService}>خدمة جديدة</Button>
+          ) : tab === "contracts" ? (
+            <Button onClick={openCreateContract}>عقد جديد</Button>
           ) : undefined
         }
       />
@@ -351,12 +343,26 @@ export default function ServicesPage() {
             ))}
           </div>
           {tab !== "catalog" && (
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="بحث..."
-              className="flex-1 min-w-[200px] px-4 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm"
-            />
+            <>
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="بحث..."
+                className="flex-1 min-w-[180px] px-4 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm"
+              />
+              {tab === "services" && (
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="px-3 py-2.5 rounded-xl border border-[#dfe5dc] bg-[#fafbf7] text-sm"
+                >
+                  <option>الكل</option>
+                  {SERVICE_STATUS.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              )}
+            </>
           )}
         </div>
 
@@ -365,12 +371,11 @@ export default function ServicesPage() {
             <div className="rounded-2xl border border-[#dfe5dc] bg-[#eef2e9]/80 p-4 text-sm text-[#35403a]">
               <p className="font-semibold text-[#194c3c] mb-1">قاعدة الخصم</p>
               <p>
-                عند حصول العميل على <strong>خدمة رئيسية</strong> يتاح خصم{" "}
-                <strong>{ADDON_DISCOUNT_PERCENT}٪</strong> على{" "}
-                <strong>الخدمة الإضافية</strong>.
+                خدمة رئيسية + إضافية ← خصم {ADDON_DISCOUNT_PERCENT}٪ على
+                الإضافية. السعر في الدليل = سعر قائمة؛ عند التسجيل سجّل المتفق
+                بعد الخصم منفصلاً.
               </p>
             </div>
-
             {sections.map((section) => {
               const items = SERVICE_CATALOG.filter((i) => i.section === section);
               return (
@@ -389,34 +394,18 @@ export default function ServicesPage() {
                       >
                         <div>
                           <div className="font-medium text-[#202e28]">{item.name}</div>
-                          <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <span
-                              className={`text-[11px] px-2 py-0.5 rounded-full border ${
-                                item.kind === "رئيسية"
-                                  ? "bg-[#eef2e9] text-[#194c3c] border-[#194c3c]/20"
-                                  : "bg-amber-50 text-amber-800 border-amber-200"
-                              }`}
-                            >
-                              {item.kind}
+                          <span className="text-[11px] text-[#667068]">{item.kind}</span>
+                          {item.kind === "إضافية" && (
+                            <span className="text-xs text-[#667068] mr-2">
+                              بعد الخصم:{" "}
+                              {formatCurrency(priceAfterAddonDiscount(item.price))}
                             </span>
-                            {item.unit && (
-                              <span className="text-xs text-[#8a9688]">{item.unit}</span>
-                            )}
-                            {item.kind === "إضافية" && (
-                              <span className="text-xs text-[#667068]">
-                                بعد الخصم:{" "}
-                                {formatCurrency(priceAfterAddonDiscount(item.price))} ر.س
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
                         <div className="flex items-center gap-3">
-                          <div className="text-left">
-                            <div className="text-lg font-bold text-[#194c3c] tabular-nums">
-                              {formatCurrency(item.price)}
-                            </div>
-                            <div className="text-[11px] text-[#8a9688]">ريال</div>
-                          </div>
+                          <span className="text-lg font-bold text-[#194c3c] tabular-nums">
+                            {formatCurrency(item.price)}
+                          </span>
                           <Button
                             size="sm"
                             variant="secondary"
@@ -434,77 +423,80 @@ export default function ServicesPage() {
           </div>
         )}
 
-        {tab !== "catalog" && (
+        {tab === "services" && (
+          <div className="space-y-2">
+            {loading ? (
+              <div className="p-8 text-center text-[#667068]">جارٍ التحميل...</div>
+            ) : filteredServices.length === 0 ? (
+              <div className="p-12 text-center bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] text-[#667068]">
+                لا توجد خدمات
+              </div>
+            ) : (
+              filteredServices.map((s) => {
+                const discount =
+                  s.listPrice != null &&
+                  s.amount != null &&
+                  s.listPrice > s.amount
+                    ? s.listPrice - s.amount
+                    : 0;
+                return (
+                  <Link
+                    key={s.id}
+                    href={`/services/${s.id}`}
+                    className="block bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] p-4 hover:border-[#194c3c]/35 transition"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className="text-xs font-mono text-[#8a9688]">{s.code}</span>
+                          <h3 className="font-bold text-[#202e28]">{s.title}</h3>
+                          <Badge status={s.status} />
+                        </div>
+                        <p className="text-sm text-[#667068]">
+                          <span className="font-medium text-[#35403a]">{s.clientName}</span>
+                          {s.deliveryDate && <> · مخرج {s.deliveryDate}</>}
+                          {s.approxDuration && <> · {s.approxDuration}</>}
+                        </p>
+                        {s.dealNote && (
+                          <p className="text-xs text-amber-800 mt-1">{s.dealNote}</p>
+                        )}
+                      </div>
+                      <div className="text-left shrink-0">
+                        <div className="text-lg font-bold text-[#194c3c] tabular-nums">
+                          {formatCurrency(s.amount)}{" "}
+                          <span className="text-xs font-normal text-[#8a9688]">متفق</span>
+                        </div>
+                        {s.listPrice != null && (
+                          <div className="text-xs text-[#8a9688] tabular-nums">
+                            قائمة {formatCurrency(s.listPrice)}
+                            {discount > 0 && (
+                              <span className="text-amber-700"> · خصم {formatCurrency(discount)}</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {tab === "contracts" && (
           <div className="bg-[#fafbf7] rounded-2xl border border-[#dfe5dc] overflow-hidden">
             {loading ? (
               <div className="p-8 text-center text-[#667068]">جارٍ التحميل...</div>
-            ) : tab === "services" ? (
-              filteredServices.length === 0 ? (
-                <div className="p-12 text-center text-[#667068]">لا توجد خدمات</div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-[#eef2e9] text-[#667068] text-xs">
-                        <th className="px-4 py-3 text-right">الرمز</th>
-                        <th className="px-4 py-3 text-right">الخدمة</th>
-                        <th className="px-4 py-3 text-right">العميل</th>
-                        <th className="px-4 py-3 text-right">المبلغ</th>
-                        <th className="px-4 py-3 text-right">المدة</th>
-                        <th className="px-4 py-3 text-right">تاريخ المخرج</th>
-                        <th className="px-4 py-3 text-right">الحالة</th>
-                        <th className="px-4 py-3 text-right">إجراءات</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#dfe5dc]">
-                      {filteredServices.map((s) => (
-                        <tr key={s.id} className="hover:bg-[#eef2e9]/40">
-                          <td className="px-4 py-3 font-mono text-xs text-[#8a9688]">{s.code}</td>
-                          <td className="px-4 py-3">
-                            <div className="font-medium text-[#202e28]">{s.title}</div>
-                            {s.notes && (
-                              <div className="text-xs text-[#8a9688] truncate max-w-[220px]">{s.notes}</div>
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-[#667068]">{s.clientName}</td>
-                          <td className="px-4 py-3">{formatCurrency(s.amount)}</td>
-                          <td className="px-4 py-3 text-[#667068]">{s.approxDuration || "—"}</td>
-                          <td className="px-4 py-3 text-[#667068]">{s.deliveryDate || "—"}</td>
-                          <td className="px-4 py-3"><Badge status={s.status} /></td>
-                          <td className="px-4 py-3">
-                            <div className="flex gap-1">
-                              <button onClick={() => openEditService(s)} className="w-8 h-8 rounded-lg text-[#667068] hover:bg-[#eef2e9]">✎</button>
-                              <button
-                                onClick={() => {
-                                  if (confirm("حذف الخدمة؟")) {
-                                    deleteService(s.id);
-                                    load();
-                                  }
-                                }}
-                                className="w-8 h-8 rounded-lg text-[#667068] hover:bg-red-50 hover:text-red-600"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )
             ) : filteredContracts.length === 0 ? (
-              <div className="p-12 text-center text-[#667068]">لا توجد عقود بعد</div>
+              <div className="p-12 text-center text-[#667068]">لا توجد عقود</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-[#eef2e9] text-[#667068] text-xs">
-                      <th className="px-4 py-3 text-right">الرمز</th>
                       <th className="px-4 py-3 text-right">العقد</th>
                       <th className="px-4 py-3 text-right">العميل</th>
-                      <th className="px-4 py-3 text-right">البداية</th>
-                      <th className="px-4 py-3 text-right">النهاية</th>
+                      <th className="px-4 py-3 text-right">الاستحقاق</th>
                       <th className="px-4 py-3 text-right">القيمة</th>
                       <th className="px-4 py-3 text-right">الحالة</th>
                       <th className="px-4 py-3 text-right">إجراءات</th>
@@ -513,17 +505,27 @@ export default function ServicesPage() {
                   <tbody className="divide-y divide-[#dfe5dc]">
                     {filteredContracts.map((c) => (
                       <tr key={c.id} className="hover:bg-[#eef2e9]/40">
-                        <td className="px-4 py-3 font-mono text-xs text-[#8a9688]">{c.code}</td>
-                        <td className="px-4 py-3 font-medium">{c.title}</td>
-                        <td className="px-4 py-3 text-[#667068]">{c.clientName}</td>
-                        <td className="px-4 py-3">{c.startDate || "—"}</td>
-                        <td className="px-4 py-3">{c.endDate || "—"}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium">{c.title}</div>
+                          <div className="text-xs text-[#8a9688]">{c.code}</div>
+                        </td>
+                        <td className="px-4 py-3">{c.clientName}</td>
+                        <td className="px-4 py-3">
+                          {c.billingDay ? `يوم ${c.billingDay}` : "—"}
+                        </td>
                         <td className="px-4 py-3">{formatCurrency(c.amount)}</td>
                         <td className="px-4 py-3"><Badge status={c.status} /></td>
                         <td className="px-4 py-3">
                           <div className="flex gap-1">
-                            <button onClick={() => openEditContract(c)} className="w-8 h-8 rounded-lg text-[#667068] hover:bg-[#eef2e9]">✎</button>
                             <button
+                              type="button"
+                              onClick={() => openEditContract(c)}
+                              className="w-8 h-8 rounded-lg text-[#667068] hover:bg-[#eef2e9]"
+                            >
+                              ✎
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 if (confirm("حذف العقد؟")) {
                                   deleteContract(c.id);
@@ -549,15 +551,7 @@ export default function ServicesPage() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title={
-          tab === "contracts"
-            ? editId
-              ? "تعديل عقد"
-              : "عقد جديد"
-            : editId
-              ? "تعديل خدمة"
-              : "خدمة جديدة"
-        }
+        title={tab === "contracts" ? (editContractId ? "تعديل عقد" : "عقد جديد") : "خدمة جديدة"}
         maxWidth="max-w-2xl"
       >
         <div className="space-y-4">
@@ -578,10 +572,12 @@ export default function ServicesPage() {
                 value={ctForm.title}
                 onChange={(v) => setCtForm((p) => ({ ...p, title: v }))}
                 required
+                placeholder="متابعة شهرية للإعلان"
               />
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <TextField label="تاريخ البداية" value={ctForm.startDate} onChange={(v) => setCtForm((p) => ({ ...p, startDate: v }))} type="date" />
-                <TextField label="تاريخ النهاية" value={ctForm.endDate} onChange={(v) => setCtForm((p) => ({ ...p, endDate: v }))} type="date" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <TextField label="البداية" value={ctForm.startDate} onChange={(v) => setCtForm((p) => ({ ...p, startDate: v }))} type="date" />
+                <TextField label="النهاية" value={ctForm.endDate} onChange={(v) => setCtForm((p) => ({ ...p, endDate: v }))} type="date" />
+                <TextField label="يوم الاستحقاق الشهري" value={ctForm.billingDay} onChange={(v) => setCtForm((p) => ({ ...p, billingDay: v }))} type="number" placeholder="9" />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <TextField label="القيمة" value={ctForm.amount} onChange={(v) => setCtForm((p) => ({ ...p, amount: v }))} type="number" />
@@ -599,18 +595,16 @@ export default function ServicesPage() {
                 required
                 placeholder="اختر العميل..."
               />
-
               <SelectFieldKV
                 label="الخدمة"
                 value={catalogId}
                 onChange={pickFromCatalog}
                 options={catalogOptions}
                 required
-                placeholder="اختر من الدليل..."
+                placeholder="من الدليل..."
               />
-
               {!isCustomService && catalogId && findCatalogItem(catalogId)?.kind === "إضافية" && (
-                <label className="flex items-center gap-2 text-sm text-[#35403a]">
+                <label className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
                     checked={applyAddonDiscount}
@@ -619,93 +613,59 @@ export default function ServicesPage() {
                       setApplyAddonDiscount(on);
                       const item = findCatalogItem(catalogId);
                       if (!item) return;
-                      const price = on
-                        ? priceAfterAddonDiscount(item.price)
-                        : item.price;
                       setSvcForm((p) => ({
                         ...p,
-                        amount: String(price),
-                        notes: on
-                          ? `خدمة إضافية — خصم ${ADDON_DISCOUNT_PERCENT}٪ مع خدمة رئيسية (الأصل ${item.price}${item.unit ? " " + item.unit : ""})`
-                          : `خدمة إضافية — السعر الكامل${item.unit ? " · " + item.unit : ""}`,
+                        amount: String(on ? priceAfterAddonDiscount(item.price) : item.price),
+                        dealNote: on ? `خصم ${ADDON_DISCOUNT_PERCENT}٪ على خدمة إضافية` : "",
                       }));
                     }}
                   />
-                  تطبيق خصم {ADDON_DISCOUNT_PERCENT}٪ (مع خدمة رئيسية)
+                  تطبيق خصم {ADDON_DISCOUNT_PERCENT}٪
                 </label>
               )}
-
-              {isCustomService ? (
-                <>
-                  <TextField
-                    label="اسم الخدمة"
-                    value={svcForm.title}
-                    onChange={(v) => setSvcForm((p) => ({ ...p, title: v }))}
-                    required
-                    placeholder="مثال: تصميم هوية مصغّرة"
-                  />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <TextField
-                      label="السعر"
-                      value={svcForm.amount}
-                      onChange={(v) => setSvcForm((p) => ({ ...p, amount: v }))}
-                      type="number"
-                      required
-                      placeholder="0"
-                    />
-                    <TextField
-                      label="المدة التقريبية"
-                      value={svcForm.approxDuration}
-                      onChange={(v) => setSvcForm((p) => ({ ...p, approxDuration: v }))}
-                      required
-                      placeholder="مثال: 3–5 أيام"
-                    />
-                  </div>
-                  <TextArea
-                    label="وصف (اختياري)"
-                    value={svcForm.notes}
-                    onChange={(v) => setSvcForm((p) => ({ ...p, notes: v }))}
-                    placeholder="نطاق العمل، ما يشمله وما لا يشمله..."
-                  />
-                </>
-              ) : (
-                <>
-                  {catalogId && (
-                    <div className="rounded-xl border border-[#dfe5dc] bg-[#eef2e9]/50 px-4 py-3 text-sm">
-                      <span className="text-[#667068]">الخدمة المختارة: </span>
-                      <span className="font-semibold text-[#202e28]">{svcForm.title || "—"}</span>
-                      {svcForm.amount && (
-                        <span className="text-[#194c3c] font-bold mr-2">
-                          {" "}
-                          · {formatCurrency(Number(svcForm.amount))} ر.س
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <TextField
-                      label="السعر (قابل للتعديل)"
-                      value={svcForm.amount}
-                      onChange={(v) => setSvcForm((p) => ({ ...p, amount: v }))}
-                      type="number"
-                    />
-                    <TextField
-                      label="المدة التقريبية"
-                      value={svcForm.approxDuration}
-                      onChange={(v) => setSvcForm((p) => ({ ...p, approxDuration: v }))}
-                      placeholder="مثال: أسبوع"
-                    />
-                  </div>
-                  <TextArea
-                    label="ملاحظات / وصف"
-                    value={svcForm.notes}
-                    onChange={(v) => setSvcForm((p) => ({ ...p, notes: v }))}
-                    placeholder="تغيّر الاتفاق، خصم، نطاق التسليم..."
-                  />
-                </>
+              {isCustomService && (
+                <TextField
+                  label="اسم الخدمة"
+                  value={svcForm.title}
+                  onChange={(v) => setSvcForm((p) => ({ ...p, title: v }))}
+                  required
+                />
               )}
-
+              {!isCustomService && catalogId && (
+                <div className="rounded-xl bg-[#eef2e9]/60 border border-[#dfe5dc] px-4 py-2 text-sm">
+                  <span className="text-[#667068]">المختارة: </span>
+                  <strong>{svcForm.title}</strong>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <TextField
+                  label="سعر القائمة"
+                  value={svcForm.listPrice}
+                  onChange={(v) => setSvcForm((p) => ({ ...p, listPrice: v }))}
+                  type="number"
+                  placeholder="قبل الخصم"
+                />
+                <TextField
+                  label="المتفق (ما يُحصَّل)"
+                  value={svcForm.amount}
+                  onChange={(v) => setSvcForm((p) => ({ ...p, amount: v }))}
+                  type="number"
+                  required={isCustomService}
+                />
+              </div>
+              <TextField
+                label="سبب الخصم / الاتفاق"
+                value={svcForm.dealNote}
+                onChange={(v) => setSvcForm((p) => ({ ...p, dealNote: v }))}
+                placeholder="خصم سوق لي، باقة، عرض..."
+              />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <TextField
+                  label="المدة التقريبية"
+                  value={svcForm.approxDuration}
+                  onChange={(v) => setSvcForm((p) => ({ ...p, approxDuration: v }))}
+                  placeholder="3–5 أيام"
+                />
                 <TextField
                   label="تاريخ المخرج"
                   value={svcForm.deliveryDate}
@@ -719,6 +679,12 @@ export default function ServicesPage() {
                   options={SERVICE_STATUS}
                 />
               </div>
+              <TextArea
+                label="ملاحظات تشغيلية"
+                value={svcForm.notes}
+                onChange={(v) => setSvcForm((p) => ({ ...p, notes: v }))}
+                placeholder="تفاصيل تقنية قصيرة — الزيارات والاجتماعات من صفحة الخدمة"
+              />
             </>
           )}
 
